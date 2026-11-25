@@ -1,0 +1,220 @@
+name: GlassLedger builds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Installers to build and verify
+        type: choice
+        options: [both, windows, android]
+        default: both
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glassledger-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platforms }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  version:
+    name: Read release version
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.read.outputs.name }}
+      number: ${{ steps.read.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: read
+        name: Validate pubspec release version
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$/\1 \2/p' pubspec.yaml)
+          read -r name number <<< "$version"
+          test -n "$name" && test -n "$number"
+          printf 'name=%s\nnumber=%s\n' "$name" "$number" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Source checks
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: python scripts/ci/install_flutter.py
+      - name: Resolve and verify source
+        run: |
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test integration_test
+          flutter analyze --no-pub
+          flutter test --no-pub --timeout 90s
+
+  windows:
+    name: Windows installer
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'push' || inputs.platforms != 'android')
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: python scripts/ci/install_flutter.py
+      - name: Check Windows build tools
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Missing Visual Studio x64 C++ tools.' }
+          cmake --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter --version
+      - name: Verify source and run Windows integration test
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart format --output=none --set-exit-if-changed lib test integration_test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter analyze --no-pub
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test --no-pub --timeout 90s
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test --no-pub -d windows integration_test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build, package, and verify Windows release
+        shell: pwsh
+        env:
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+        run: |
+          flutter build windows --release --no-pub
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/ci/windows_release.ps1 -Version $env:VERSION_NAME -VerificationDirectory release/windows
+      - id: windows_artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GlassLedger-Windows-${{ needs.version.outputs.name }}
+          path: release/windows/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Link the verified Windows installer
+        shell: pwsh
+        env:
+          ARTIFACT_URL: ${{ steps.windows_artifact.outputs.artifact-url }}
+        run: Add-Content $env:GITHUB_STEP_SUMMARY "[Download the Windows installer bundle]($env:ARTIFACT_URL)"
+
+  android:
+    name: Signed Android APK
+    if: github.ref_name == github.event.repository.default_branch && ((github.event_name == 'workflow_dispatch' && inputs.platforms != 'windows') || (github.event_name == 'push' && vars.ANDROID_RELEASE_CONFIGURED == 'true'))
+    needs: version
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check Android release configuration
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_SIGNER_SHA256; do
+            if [[ -z "${!name}" ]]; then echo "Missing release environment setting $name" >&2; exit 1; fi
+          done
+      - name: Install Flutter and select Java 17
+        shell: bash
+        run: |
+          python scripts/ci/install_flutter.py
+          : "${JAVA_HOME_17_X64:?The runner is missing Java 17}"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Verify source
+        shell: bash
+        run: |
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test integration_test
+          flutter analyze --no-pub
+          flutter test --no-pub --timeout 90s
+      - name: Boot Android emulator and verify platform integration
+        shell: bash
+        run: |
+          bash scripts/ci/android_emulator.sh
+          flutter test --no-pub -d emulator-5554 integration_test
+      - name: Build, sign, and verify installed Android release
+        shell: bash
+        env:
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+          VERSION_CODE: ${{ needs.version.outputs.number }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: bash scripts/ci/android_release.sh
+      - id: android_artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GlassLedger-Android-${{ needs.version.outputs.name }}
+          path: release/android/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Link the verified Android APK
+        shell: bash
+        env:
+          ARTIFACT_URL: ${{ steps.android_artifact.outputs.artifact-url }}
+        run: echo "[Download the Android APK bundle]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report emulator diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/glassledger-emulator.log" ]]; then tail -n 100 "$RUNNER_TEMP/glassledger-emulator.log"; fi
+          adb logcat -d -s AndroidRuntime:E || true
+
+  assemble:
+    name: Assemble verified release
+    needs: [version, windows, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: GlassLedger-Windows-${{ needs.version.outputs.name }}
+          path: release/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: GlassLedger-Android-${{ needs.version.outputs.name }}
+          path: release/android
+      - name: Assemble release with verification records
+        run: python scripts/ci/assemble_release.py
+      - id: distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GlassLedger-Release-${{ needs.version.outputs.name }}
+          path: GlassLedger-Release/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Link the complete release
+        env:
+          ARTIFACT_URL: ${{ steps.distribution.outputs.artifact-url }}
+        run: echo "[Download the verified Windows and Android release]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
