@@ -1,0 +1,7 @@
+GLASSLEDGER 0.2.0
+
+This version adds optional PIN protection and automatic app locking, dated exchange rates, combined currency reports, and transfers with separately recorded sent and received amounts. Existing ledgers are migrated automatically on startup. Encrypted backups include the rates and transaction details.
+
+GlassLedger starts with an empty ledger. Accounts, spending, budgets, savings goals, forecasts, recurring payments, debts, and manually entered investments work offline. Exchange rates are entered by hand and the app identifies figures that cannot yet be converted.
+
+Biometrics, external synchronization, automatic exchange-rate feeds, PDF reports, and operating-system reminders are unavailable in this build. The Windows installer is unsigned. Android uses the GlassLedger release signing key. See BUILD-VERIFICATION.txt for coverage and artifact hashes.
