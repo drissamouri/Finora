@@ -153,11 +153,12 @@ jobs:
           dart format --output=none --set-exit-if-changed lib test integration_test
           flutter analyze --no-pub
           flutter test --no-pub --timeout 90s
-      - name: Boot Android emulator and verify platform integration
+      - name: Boot Android emulator
         shell: bash
-        run: |
-          bash scripts/ci/android_emulator.sh
-          flutter test --no-pub -d emulator-5554 integration_test
+        run: bash scripts/ci/android_emulator.sh
+      - name: Verify Android platform integration
+        shell: bash
+        run: flutter test --no-pub -d emulator-5554 integration_test
       - name: Build, sign, and verify installed Android release
         shell: bash
         env:
@@ -186,7 +187,7 @@ jobs:
         shell: bash
         run: |
           if [[ -f "$RUNNER_TEMP/glassledger-emulator.log" ]]; then tail -n 100 "$RUNNER_TEMP/glassledger-emulator.log"; fi
-          adb logcat -d -s AndroidRuntime:E || true
+          timeout 15 adb logcat -d -s AndroidRuntime:E || true
 
   assemble:
     name: Assemble verified release

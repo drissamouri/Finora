@@ -44,8 +44,10 @@ with Path("android/key.properties").open("x", encoding="ascii") as stream:
 PY
 unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
 
-flutter build apk --no-pub --release \
+# Release regenerates native registration without the integration test plugin.
+flutter build apk --release \
     --target-platform android-arm,android-arm64,android-x64
+git diff --exit-code -- pubspec.lock
 mkdir -p release/android
 apk="release/android/GlassLedger.apk"
 cp build/app/outputs/flutter-apk/app-release.apk "$apk"

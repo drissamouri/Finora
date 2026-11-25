@@ -7,5 +7,7 @@ android/.gradle/
 android/local.properties
 android/key.properties
 *.jks
+*.p12
+*.dpapi
 windows/flutter/ephemeral/
 

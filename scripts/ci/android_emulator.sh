@@ -4,27 +4,58 @@ set -euo pipefail
 sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
 image='system-images;android-35;google_apis;x86_64'
+
+# The hosted image preinstalls large SDKs that this job does not use.
+if [[ ${GITHUB_ACTIONS:-} == true && ${ImageOS:-} == ubuntu24 ]]; then
+    sudo rm -rf -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /usr/local/share/boost
+    for ndk in "$ANDROID_HOME"/ndk/*; do
+        if [[ -d "$ndk" && "${ndk##*/}" != 28.2.13676358 ]]; then
+            sudo rm -rf -- "$ndk"
+        fi
+    done
+fi
+df -h "$RUNNER_TEMP" "$ANDROID_HOME"
+
 "$sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0' \
     'ndk;28.2.13676358' 'platform-tools' 'emulator' "$image"
 
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/glassledger-avd"
+mkdir -p "$ANDROID_AVD_HOME"
+
 [[ -c /dev/kvm ]] || { echo 'This runner has no KVM support' >&2; exit 1; }
 sudo chmod 0666 /dev/kvm
-echo no | "$avdmanager" create avd --force --name glassledger_ci --package "$image" --device pixel_6
-adb start-server
-nohup "$ANDROID_HOME/emulator/emulator" -avd glassledger_ci \
-    -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
-    > "$RUNNER_TEMP/glassledger-emulator.log" 2>&1 < /dev/null &
+echo no | "$avdmanager" create avd --force --name glassledger_ci --package "$image" \
+    --device pixel_6 --path "$ANDROID_AVD_HOME/glassledger_ci.avd"
+emulator="$ANDROID_HOME/emulator/emulator"
+log="$RUNNER_TEMP/glassledger-emulator.log"
+"$emulator" -list-avds | grep -Fx glassledger_ci
+"$emulator" -accel-check
+timeout 20 adb start-server
+nohup "$emulator" -avd glassledger_ci -port 5554 \
+    -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+    -no-metrics -partition-size 2048 -memory 1536 \
+    -camera-back none -camera-front none > "$log" 2>&1 < /dev/null &
+emulator_pid=$!
 
-timeout 240 adb wait-for-device
-for ((attempt=0; attempt<120; attempt++)); do
-    if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
-        adb shell input keyevent 82
-        adb shell settings put global window_animation_scale 0
-        adb shell settings put global transition_animation_scale 0
-        adb shell settings put global animator_duration_scale 0
+deadline=$((SECONDS + 300))
+while ((SECONDS < deadline)); do
+    if ! kill -0 "$emulator_pid" 2>/dev/null; then
+        echo 'Android emulator exited during startup.' >&2
+        tail -n 100 "$log" >&2
+        exit 1
+    fi
+    if [[ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+        timeout 20 adb -s emulator-5554 shell input keyevent 82
+        timeout 20 adb -s emulator-5554 shell settings put global window_animation_scale 0
+        timeout 20 adb -s emulator-5554 shell settings put global transition_animation_scale 0
+        timeout 20 adb -s emulator-5554 shell settings put global animator_duration_scale 0
         exit 0
     fi
     sleep 2
 done
 echo 'Android emulator boot timed out.' >&2
+timeout 10 adb devices -l || true
+tail -n 100 "$log" >&2
 exit 1

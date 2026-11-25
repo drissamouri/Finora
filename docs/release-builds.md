@@ -16,6 +16,10 @@ The successful workflow summary links to private artifacts. Open **GlassLedger-R
 
 Use one dedicated, long-lived PKCS#12 release keystore for com.glassledger.app. A maintainer can provision it in an authenticated build environment with Java keytool. Use a strong unique password, a release-specific alias, a neutral certificate subject, and sufficient certificate validity for future updates. Confirm the keystore opens and record its public certificate SHA-256 fingerprint. Store the encrypted keystore in the owner's durable vault with its recovery password controlled separately. Check the backup by opening it before the first distribution. Do not reuse an unrelated Android identity or commit the key.
 
+The first signing workflow creates the release keystore on a disposable runner and uploads a separate, encrypted recovery archive before signing. It seals the randomly generated keystore password with RSA-OAEP SHA-256. The paired recovery key is protected by Windows Data Protection API under the provisioning Windows account. The recovery archive is private and expires under the repository's artifact retention policy. Download and verify it promptly, then keep the keystore and a separately protected recovery password in durable owner-controlled storage. Move the recovery credentials to independent protected storage before replacing the Windows account or computer.
+
+The maintainer can run `scripts/ci/verify_android_signing_recovery.ps1` with the extracted recovery directory and protected recovery key on the originating Windows account. PowerShell 7 verifies both archive members, opens the keystore with an ephemeral key handle, and reports the public certificate fingerprint. Compare it with the APK verification record. The script emits no password or private key.
+
 Create a GitHub Actions environment named **release**. Store the base64 encoding of the keystore and its credentials as environment secrets.
 
 | Setting | Kind | Purpose |
@@ -27,7 +31,7 @@ Create a GitHub Actions environment named **release**. Store the base64 encoding
 | ANDROID_SIGNER_SHA256 | Variable | Expected public signing certificate fingerprint |
 | ANDROID_RELEASE_CONFIGURED | Repository variable | Set to true only after all signing settings are ready |
 
-Keep recovery material out of chat, logs, release artifacts, and Git. On the runner, the workflow decodes the keystore into a temporary directory for the signing step and removes it afterward. The job compares the APK certificate against the separately recorded fingerprint.
+Keep recovery material out of chat, logs, the installer bundle, and Git. On the runner, the workflow decodes the keystore into a temporary directory for the signing step and removes it afterward. The job compares the APK certificate against the separately recorded fingerprint. Use the same verified keystore and fingerprint for every update to the first APK.
 
 Preserve the original key for every normal sideloaded update. A lost signing key can prevent in-place upgrades. For a planned key change, validate the Android signing lineage and update behavior on every supported OS version before distribution. If continuity cannot be verified, plan a backup and reinstall migration with affected users before replacing the package.
 

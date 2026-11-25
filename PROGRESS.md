@@ -11,11 +11,16 @@ Accounts, entries, splits, reconciliations, budgets, goals, recurring rules, cal
 - Flutter 3.50.1 with its locked dependencies resolved successfully. Flutter Analyzer reported no issues, and 39 unit and widget tests passed.
 - The tests cover transfer accounting, dated currency reporting, migration, encrypted database reopen, PIN gating and retry delays, CSV duplicate detection, authenticated backup restore, and mobile and desktop layouts.
 - Actionlint accepted the GitHub Actions workflow. PowerShell, Python, and Android XML source checks passed.
-- Android and Windows native builds, device integration, installer runs, and final artifact verification require a successful GitHub Actions run. A workflow definition is not release evidence.
+
+## Native verification
+
+- Windows x64 passed the platform integration test and the packaged install, two launches, encrypted local storage check, and uninstall. The uninstall preserved the ledger. The installer is unsigned. [Windows build](https://github.com/drissamouri/Finora/actions/runs/45645844792)
+- Android passed native encrypted-ledger integration on an API 35 emulator. [Android integration run](https://github.com/drissamouri/Finora/actions/runs/45664533780)
+- The signed Android APK passed signature and package metadata checks, installation, onboarding with an opening balance, force-stop, and a relaunch that displayed the saved balance on an API 35 emulator. [Android signing run](https://github.com/drissamouri/Finora/actions/runs/45675567984) · [Android APK verification](https://github.com/drissamouri/Finora/actions/runs/45686750084)
 
 ## Release delivery
 
-The workflow uploads the Windows and Android products only after their respective native build and verification steps succeed. A combined release is uploaded when both platform jobs complete. Android requires the long-lived signing key and its pin. The [release workflow documentation](docs/release-builds.md) describes the configuration and verification.
+The 0.2.0 installers are downloadable from the private Windows build and Android verification runs. The release includes nontechnical installation instructions and SHA-256 verification records. The production Android signing backup was recovered locally and its certificate matched the APK. Future Android runs use the same signing key, configured in the private GitHub Actions release environment. The [release workflow documentation](docs/release-builds.md) describes the configuration and verification.
 
 ## Current product limits
 
