@@ -14,7 +14,7 @@ const _disabledRecord = '{"version":1,"enabled":false}';
 const _defaultTimeout = 5;
 const _maximumFailedAttempts = 9;
 const _storageError = AppLockException(
-  'GlassLedger could not access its PIN settings. Try again.',
+  'Finora could not access its PIN settings. Try again.',
 );
 
 abstract interface class AppLockStorage {

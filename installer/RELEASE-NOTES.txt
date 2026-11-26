@@ -1,7 +1,9 @@
-GLASSLEDGER 0.2.0
+FINORA 0.3.0
 
-This version adds optional PIN protection and automatic app locking, dated exchange rates, combined currency reports, and transfers with separately recorded sent and received amounts. Existing ledgers are migrated automatically on startup. Encrypted backups include the rates and transaction details.
+Finora is the new name for GlassLedger. This update keeps the same ledger and automatically upgrades it when opened.
 
-GlassLedger starts with an empty ledger. Accounts, spending, budgets, savings goals, forecasts, recurring payments, debts, and manually entered investments work offline. Exchange rates are entered by hand and the app identifies figures that cannot yet be converted.
+Dashboard shows net worth and this month’s income and expenses on one screen. New income, expenses, and account transfers repeat monthly by default. Choose one-time entry by turning off Repeat monthly. Finora records due entries when the app opens.
 
-Biometrics, external synchronization, automatic exchange-rate feeds, PDF reports, and operating-system reminders are unavailable in this build. The Windows installer is unsigned. Android uses the GlassLedger release signing key. See BUILD-VERIFICATION.txt for coverage and artifact hashes.
+Goals can fund themselves from an account each month. Finora records transfers into a goal savings account in your ledger and skips contributions when funds are insufficient. The Subscriptions tab tracks bills, and Analytics shows projected savings and unspent money for 1, 3, 6, and 12 months.
+
+Finora works offline. The Windows installer is unsigned. Android upgrades use the same release signing identity. See BUILD-VERIFICATION.txt for the checks performed and artifact hashes.

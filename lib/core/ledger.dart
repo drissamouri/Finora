@@ -75,6 +75,7 @@ class Entry {
     this.category,
     this.notes = '',
     this.splits = const [],
+    this.goalFunding = false,
   });
   final String id, accountId, title, notes;
   final EntryKind kind;
@@ -83,6 +84,7 @@ class Entry {
   final DateTime date;
   final String? destinationId, category;
   final List<Split> splits;
+  final bool goalFunding;
 
   int get sourceChange => switch (kind) {
     EntryKind.income || EntryKind.refund || EntryKind.adjustment => minor,

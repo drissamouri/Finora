@@ -4,11 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/glass.dart';
+import '../../app/state.dart';
 import '../../core/budgeting.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
-import '../recurring/recurring.dart';
 
 class DashboardPlans extends ConsumerWidget {
   const DashboardPlans({

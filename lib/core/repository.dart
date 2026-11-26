@@ -91,10 +91,14 @@ class LedgerRepository {
           db.goalContributions,
           db.preferences,
           db.exchangeRatesTable,
+          db.recurringRules,
+          db.recurringOccurrences,
         },
       )
       .watch()
       .asyncMap((_) => db.transaction(_read));
+
+  Future<LedgerSnapshot> read() => db.transaction(_read);
 
   Future<LedgerSnapshot> _read() async {
     final accountRows =
@@ -141,38 +145,64 @@ class LedgerRepository {
         ifAbsent: () => row.minor,
       );
     }
+    final accounts = accountRows
+        .map(
+          (row) => LedgerAccount(
+            row.id,
+            row.name,
+            row.currency,
+            AccountKind.values.byName(row.kind),
+            row.opening,
+            archived: row.archived,
+            notes: row.notes,
+            openedOn: row.createdAt.toLocal(),
+          ),
+        )
+        .toList();
+    final funding = await (db.select(
+      db.recurringRules,
+    )..where((rule) => rule.goalId.isNotNull())).get();
+    final fundingIds = funding.map((rule) => rule.id).toList();
+    final protectedEntries = fundingIds.isEmpty
+        ? const <String?>{}
+        : {
+            for (final item in await (db.select(
+              db.recurringOccurrences,
+            )..where((row) => row.ruleId.isIn(fundingIds))).get())
+              item.entryId,
+          };
+    final entries = entryRows
+        .map(
+          (row) => Entry(
+            id: row.id,
+            accountId: row.accountId,
+            kind: EntryKind.values.byName(row.kind),
+            minor: row.minor,
+            date: DateTime.parse(row.postedOn),
+            title: row.title,
+            destinationId: row.destinationId,
+            destinationMinor: row.destinationMinor,
+            category: row.category,
+            notes: row.notes,
+            splits: splits[row.id] ?? const [],
+            goalFunding: protectedEntries.contains(row.id),
+          ),
+        )
+        .toList();
+    if (funding.isNotEmpty) {
+      final balances = accountBalances(accounts, entries, DateTime.now());
+      for (final rule in funding) {
+        final balance = balances[rule.destinationId] ?? BigInt.zero;
+        allocated[rule.goalId!] = balance.isNegative
+            ? 0
+            : balance > BigInt.from(maxMinor)
+            ? maxMinor
+            : balance.toInt();
+      }
+    }
     return LedgerSnapshot(
-      accountRows
-          .map(
-            (row) => LedgerAccount(
-              row.id,
-              row.name,
-              row.currency,
-              AccountKind.values.byName(row.kind),
-              row.opening,
-              archived: row.archived,
-              notes: row.notes,
-              openedOn: row.createdAt.toLocal(),
-            ),
-          )
-          .toList(),
-      entryRows
-          .map(
-            (row) => Entry(
-              id: row.id,
-              accountId: row.accountId,
-              kind: EntryKind.values.byName(row.kind),
-              minor: row.minor,
-              date: DateTime.parse(row.postedOn),
-              title: row.title,
-              destinationId: row.destinationId,
-              destinationMinor: row.destinationMinor,
-              category: row.category,
-              notes: row.notes,
-              splits: splits[row.id] ?? const [],
-            ),
-          )
-          .toList(),
+      accounts,
+      entries,
       ({
         ...builtInCategories,
         ...categoryRows.map((row) => row.name),
@@ -361,6 +391,7 @@ class LedgerRepository {
     final previous = await (db.select(
       db.entries,
     )..where((row) => row.id.equals(entry.id))).getSingleOrNull();
+    if (previous != null) await _checkGoalFunding(entry.id);
     final source = await (db.select(
       db.accounts,
     )..where((row) => row.id.equals(entry.accountId))).getSingleOrNull();
@@ -489,6 +520,7 @@ class LedgerRepository {
       });
 
   Future<void> deleteEntry(Entry entry) => db.transaction(() async {
+    await _checkGoalFunding(entry.id);
     final deleted = await (db.delete(
       db.entries,
     )..where((row) => row.id.equals(entry.id))).go();
@@ -500,6 +532,20 @@ class LedgerRepository {
       );
     }
   });
+
+  Future<void> _checkGoalFunding(String entryId) async {
+    final funding = await db
+        .customSelect(
+          'SELECT 1 FROM recurring_occurrences AS occurrence '
+          'JOIN recurring_rules AS rule ON rule.id = occurrence.rule_id '
+          'WHERE occurrence.entry_id = ? AND rule.goal_id IS NOT NULL LIMIT 1',
+          variables: [Variable(entryId)],
+        )
+        .getSingleOrNull();
+    if (funding != null) {
+      throw ArgumentError('Manage this scheduled transfer in Goals.');
+    }
+  }
 
   Future<void> _audit(String entityId, String action, String detail) async {
     await db

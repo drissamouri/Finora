@@ -251,51 +251,6 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
         const CurrencyRates(),
-        GlassPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Dashboard', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              for (final (key, title) in [
-                ('showSafeToSpend', 'Available to spend'),
-                ('showUpcoming', 'Upcoming payments'),
-                ('showGoals', 'Savings goals'),
-              ])
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(title),
-                  value: prefs[key] != 'false',
-                  onChanged: (value) => setValue(key, value.toString()),
-                ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Cash reserve'),
-                subtitle: Text(
-                  formatMinor(
-                    int.tryParse(
-                          prefs['reserve.${snapshot.currency}'] ?? '0',
-                        ) ??
-                        0,
-                    snapshot.currency,
-                  ),
-                ),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => showEditor<bool>(
-                  context,
-                  ReserveEditor(
-                    currency: snapshot.currency,
-                    current:
-                        int.tryParse(
-                          prefs['reserve.${snapshot.currency}'] ?? '0',
-                        ) ??
-                        0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         const AppLockSettings(),
         const DataPortability(),
         const GlassPanel(
@@ -303,61 +258,12 @@ class SettingsPage extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.lock_outline),
             title: Text('Local encrypted storage'),
-            subtitle: Text('GlassLedger stores your data on this device.'),
+            subtitle: Text('Finora stores your data on this device.'),
           ),
         ),
       ],
     );
   }
-}
-
-class ReserveEditor extends ConsumerStatefulWidget {
-  const ReserveEditor({
-    super.key,
-    required this.currency,
-    required this.current,
-  });
-  final String currency;
-  final int current;
-  @override
-  ConsumerState<ReserveEditor> createState() => _ReserveEditorState();
-}
-
-class _ReserveEditorState extends ConsumerState<ReserveEditor> {
-  late final amount = TextEditingController(
-    text: editMinor(widget.current, widget.currency),
-  );
-  @override
-  void dispose() {
-    amount.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => EditorFrame(
-    title: 'Cash reserve',
-    fields: [
-      const Text(
-        'GlassLedger sets this amount aside when estimating how much you can spend.',
-      ),
-      AmountField(
-        controller: amount,
-        currency: widget.currency,
-        label: 'Reserve amount',
-      ),
-    ],
-    onSave: () async {
-      final value = parseMinor(amount.text, widget.currency);
-      if (value < 0) {
-        throw const FormatException('Enter zero or a positive amount.');
-      }
-      final repository = await ref.read(repositoryProvider.future);
-      await repository.savePreference(
-        'reserve.${widget.currency}',
-        value.toString(),
-      );
-    },
-  );
 }
 
 class CategoryEditor extends ConsumerStatefulWidget {

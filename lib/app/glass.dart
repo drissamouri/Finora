@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 class Brand {
   static const name = String.fromEnvironment(
     'APP_NAME',
-    defaultValue: 'GlassLedger',
+    defaultValue: 'Finora',
   );
   static const accent = Color(0xFFB4ADFF);
   static const mark = Icons.layers_rounded;
@@ -338,5 +338,5 @@ String userError(Object error) => switch (error) {
   FormatException(:final message) => message,
   ArgumentError(:final message) =>
     message?.toString() ?? 'Some values need attention.',
-  _ => 'GlassLedger could not save the change. Try again.',
+  _ => 'Finora could not save the change. Try again.',
 };

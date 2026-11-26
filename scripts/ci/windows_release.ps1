@@ -30,13 +30,13 @@ $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Inno Setup is unavailable.' }
 & $compiler "/DReleaseVersion=$Version" "/DBundleDir=$bundle" "/DReleaseDir=$release" 'installer\GlassLedger.iss'
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
-$setup = Join-Path $release 'GlassLedger-Setup.exe'
+$setup = Join-Path $release 'Finora-Setup.exe'
 $installer = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
 if ($installer.ExitCode -ne 0) { throw "Installer exited $($installer.ExitCode)." }
 
 $installed = Join-Path $env:LOCALAPPDATA 'Programs\GlassLedger'
 $executable = Join-Path $installed 'glassledger.exe'
-$shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\GlassLedger.lnk'
+$shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Finora.lnk'
 if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { throw 'Start menu shortcut is missing.' }
 foreach ($file in Get-ChildItem -LiteralPath $bundle -Recurse -File) {
     $relative = [IO.Path]::GetRelativePath($bundle, $file.FullName)
@@ -49,7 +49,7 @@ foreach ($file in Get-ChildItem -LiteralPath $bundle -Recurse -File) {
 
 $ledger = Join-Path $env:APPDATA 'GlassLedger\GlassLedger\glassledger\ledger.sqlite'
 function Assert-EncryptedLedger {
-    if (-not (Test-Path -LiteralPath $ledger -PathType Leaf)) { throw 'GlassLedger did not create its user ledger.' }
+    if (-not (Test-Path -LiteralPath $ledger -PathType Leaf)) { throw 'Finora did not create its user ledger.' }
     $stream = [IO.File]::Open($ledger, 'Open', 'Read', 'ReadWrite')
     try {
         $header = [byte[]]::new(16)
@@ -67,12 +67,12 @@ for ($launch = 1; $launch -le 2; $launch++) {
         do {
             Start-Sleep -Milliseconds 500
             $app.Refresh()
-            if ($app.HasExited) { throw "GlassLedger startup exited $($app.ExitCode)." }
+            if ($app.HasExited) { throw "Finora startup exited $($app.ExitCode)." }
         } until ((Test-Path -LiteralPath $ledger) -and (Get-Item -LiteralPath $ledger).Length -ge 16 -or [DateTime]::UtcNow -ge $deadline)
         Assert-EncryptedLedger
         Start-Sleep -Seconds 3
         $app.Refresh()
-        if ($app.HasExited) { throw 'GlassLedger stopped after initializing its ledger.' }
+        if ($app.HasExited) { throw 'Finora stopped after initializing its ledger.' }
     } finally {
         if (-not $app.HasExited) {
             if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(5000)) {
@@ -93,5 +93,5 @@ $signature = (Get-AuthenticodeSignature $setup).Status
     'Windows platform integration test and packaged install, launch twice, encrypted user-storage check, and uninstall passed.',
     'Installed bundle hashes matched. Uninstall preserved the user ledger.',
     "Installer Authenticode status $signature",
-    "GlassLedger-Setup.exe SHA-256 $((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant())"
+    "Finora-Setup.exe SHA-256 $((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant())"
 ) | Set-Content -LiteralPath (Join-Path $release 'windows-verification.txt') -Encoding utf8

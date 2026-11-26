@@ -9,12 +9,8 @@ import '../core/app_lock.dart';
 import '../core/ledger.dart';
 import '../core/repository.dart';
 import '../features/accounts/accounts.dart';
-import '../features/budgets/budgets.dart';
 import '../features/dashboard/dashboard.dart';
-import '../features/debts/debts.dart';
 import '../features/goals/goals.dart';
-import '../features/investments/investments.dart';
-import '../features/planner/planner.dart';
 import '../features/recurring/recurring.dart';
 import '../features/reports/reports.dart';
 import '../features/settings/app_lock_ui.dart';
@@ -68,6 +64,18 @@ class _GlassLedgerAppState extends ConsumerState<GlassLedgerApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lock.setForeground(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.resumed && _ledgerStarted) {
+      unawaited(_postScheduledTransactions());
+    }
+  }
+
+  Future<void> _postScheduledTransactions() async {
+    try {
+      final schedules = await ref.read(recurringRepositoryProvider.future);
+      if (mounted) await schedules.postDue(DateTime.now());
+    } catch (_) {
+      debugPrint('Finora could not update scheduled transactions.');
+    }
   }
 
   @override
@@ -245,33 +253,18 @@ enum Destination {
     Icons.account_balance_wallet_outlined,
     AccountsPage(),
   ),
-  budgets('/budgets', 'Budgets', Icons.donut_small_outlined, BudgetsPage()),
-  goals('/goals', 'Savings goals', Icons.flag_outlined, GoalsPage()),
-  planner('/planner', 'Financial planner', Icons.timeline, PlannerPage()),
+  goals('/goals', 'Goals', Icons.flag_outlined, GoalsPage()),
+  subscriptions(
+    '/subscriptions',
+    'Subscriptions',
+    Icons.subscriptions_outlined,
+    SubscriptionsPage(),
+  ),
   analytics(
     '/analytics',
     'Analytics',
     Icons.insights_outlined,
     AnalyticsPage(),
-  ),
-  recurring(
-    '/recurring',
-    'Recurring payments',
-    Icons.event_repeat,
-    RecurringPage(),
-  ),
-  debts('/debts', 'Debt manager', Icons.payments_outlined, DebtsPage()),
-  investments(
-    '/investments',
-    'Investments',
-    Icons.show_chart,
-    InvestmentsPage(),
-  ),
-  calendar(
-    '/calendar',
-    'Calendar',
-    Icons.calendar_month_outlined,
-    CalendarPage(),
   ),
   reports('/reports', 'Reports', Icons.summarize_outlined, ReportsPage()),
   settings('/settings', 'Settings', Icons.tune_outlined, SettingsPage()),
@@ -282,7 +275,11 @@ enum Destination {
   final IconData icon;
   final Widget page;
 
-  bool get isPrimary => index <= Destination.budgets.index;
+  bool get isPrimary =>
+      this == dashboard ||
+      this == transactions ||
+      this == goals ||
+      this == subscriptions;
 }
 
 class LedgerShell extends ConsumerWidget {
@@ -320,7 +317,7 @@ class LedgerShell extends ConsumerWidget {
         const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
             navigate(Destination.transactions),
         const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            navigate(Destination.budgets),
+            navigate(Destination.accounts),
         const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
             navigate(Destination.goals),
       },
@@ -335,8 +332,8 @@ class LedgerShell extends ConsumerWidget {
                   final mobile = [
                     Destination.dashboard,
                     Destination.transactions,
-                    Destination.accounts,
-                    Destination.budgets,
+                    Destination.goals,
+                    Destination.subscriptions,
                     Destination.more,
                   ];
                   final mobileIndex = mobile.indexOf(current);
@@ -574,7 +571,7 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                     .where((item) => item.name.toLowerCase().contains(query))
                     .take(6);
           return AlertDialog(
-            title: const Text('Search GlassLedger'),
+            title: const Text('Search Finora'),
             content: SizedBox(
               width: 470,
               height:

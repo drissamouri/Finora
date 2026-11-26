@@ -49,7 +49,7 @@ flutter build apk --release \
     --target-platform android-arm,android-arm64,android-x64
 git diff --exit-code -- pubspec.lock
 mkdir -p release/android
-apk="release/android/GlassLedger.apk"
+apk="release/android/Finora.apk"
 cp build/app/outputs/flutter-apk/app-release.apk "$apk"
 
 tools="$ANDROID_HOME/build-tools/36.0.0"
@@ -64,7 +64,7 @@ grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$signatu
 metadata="$("$tools/aapt" dump badging "$apk")"
 grep -F "package: name='$package' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" <<< "$metadata"
 grep -Fx "sdkVersion:'24'" <<< "$metadata"
-grep -Fx "application-label:'GlassLedger'" <<< "$metadata"
+grep -Fx "application-label:'Finora'" <<< "$metadata"
 for abi in armeabi-v7a arm64-v8a x86_64; do
     grep '^native-code:' <<< "$metadata" | grep -F "'$abi'" > /dev/null
 done
@@ -85,6 +85,6 @@ python scripts/ci/android_smoke.py
     echo "Package $package, minimum API 24, ARMv7, ARM64, x86-64"
     echo 'Android platform integration and signed release install, setup, force-stop, and restart passed on an API 35 emulator.'
     echo "Signing certificate SHA-256 $fingerprint"
-    printf 'GlassLedger.apk SHA-256 '
+    printf 'Finora.apk SHA-256 '
     sha256sum "$apk" | cut -d ' ' -f 1
 } > release/android/android-verification.txt

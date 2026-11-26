@@ -3440,6 +3440,68 @@ class $RecurringRulesTable extends RecurringRules
       'CHECK ("active" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _destinationIdMeta = const VerificationMeta(
+    'destinationId',
+  );
+  @override
+  late final GeneratedColumn<String> destinationId = GeneratedColumn<String>(
+    'destination_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id)',
+    ),
+  );
+  static const VerificationMeta _destinationMinorMeta = const VerificationMeta(
+    'destinationMinor',
+  );
+  @override
+  late final GeneratedColumn<int> destinationMinor = GeneratedColumn<int>(
+    'destination_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _detailsMeta = const VerificationMeta(
+    'details',
+  );
+  @override
+  late final GeneratedColumn<String> details = GeneratedColumn<String>(
+    'details',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _autoPostMeta = const VerificationMeta(
+    'autoPost',
+  );
+  @override
+  late final GeneratedColumn<bool> autoPost = GeneratedColumn<bool>(
+    'auto_post',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("auto_post" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _goalIdMeta = const VerificationMeta('goalId');
+  @override
+  late final GeneratedColumn<String> goalId = GeneratedColumn<String>(
+    'goal_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES goals (id)',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3454,6 +3516,11 @@ class $RecurringRulesTable extends RecurringRules
     interval,
     subscription,
     active,
+    destinationId,
+    destinationMinor,
+    details,
+    autoPost,
+    goalId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3559,6 +3626,42 @@ class $RecurringRulesTable extends RecurringRules
     } else if (isInserting) {
       context.missing(_activeMeta);
     }
+    if (data.containsKey('destination_id')) {
+      context.handle(
+        _destinationIdMeta,
+        destinationId.isAcceptableOrUnknown(
+          data['destination_id']!,
+          _destinationIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('destination_minor')) {
+      context.handle(
+        _destinationMinorMeta,
+        destinationMinor.isAcceptableOrUnknown(
+          data['destination_minor']!,
+          _destinationMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('details')) {
+      context.handle(
+        _detailsMeta,
+        details.isAcceptableOrUnknown(data['details']!, _detailsMeta),
+      );
+    }
+    if (data.containsKey('auto_post')) {
+      context.handle(
+        _autoPostMeta,
+        autoPost.isAcceptableOrUnknown(data['auto_post']!, _autoPostMeta),
+      );
+    }
+    if (data.containsKey('goal_id')) {
+      context.handle(
+        _goalIdMeta,
+        goalId.isAcceptableOrUnknown(data['goal_id']!, _goalIdMeta),
+      );
+    }
     return context;
   }
 
@@ -3616,6 +3719,26 @@ class $RecurringRulesTable extends RecurringRules
         DriftSqlType.bool,
         data['${effectivePrefix}active'],
       )!,
+      destinationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}destination_id'],
+      ),
+      destinationMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}destination_minor'],
+      ),
+      details: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}details'],
+      ),
+      autoPost: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_post'],
+      ),
+      goalId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_id'],
+      ),
     );
   }
 
@@ -3639,6 +3762,11 @@ class RecurringRuleRow extends DataClass
   final int interval;
   final bool subscription;
   final bool active;
+  final String? destinationId;
+  final int? destinationMinor;
+  final String? details;
+  final bool? autoPost;
+  final String? goalId;
   const RecurringRuleRow({
     required this.id,
     required this.title,
@@ -3652,6 +3780,11 @@ class RecurringRuleRow extends DataClass
     required this.interval,
     required this.subscription,
     required this.active,
+    this.destinationId,
+    this.destinationMinor,
+    this.details,
+    this.autoPost,
+    this.goalId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3672,6 +3805,21 @@ class RecurringRuleRow extends DataClass
     map['interval'] = Variable<int>(interval);
     map['subscription'] = Variable<bool>(subscription);
     map['active'] = Variable<bool>(active);
+    if (!nullToAbsent || destinationId != null) {
+      map['destination_id'] = Variable<String>(destinationId);
+    }
+    if (!nullToAbsent || destinationMinor != null) {
+      map['destination_minor'] = Variable<int>(destinationMinor);
+    }
+    if (!nullToAbsent || details != null) {
+      map['details'] = Variable<String>(details);
+    }
+    if (!nullToAbsent || autoPost != null) {
+      map['auto_post'] = Variable<bool>(autoPost);
+    }
+    if (!nullToAbsent || goalId != null) {
+      map['goal_id'] = Variable<String>(goalId);
+    }
     return map;
   }
 
@@ -3693,6 +3841,21 @@ class RecurringRuleRow extends DataClass
       interval: Value(interval),
       subscription: Value(subscription),
       active: Value(active),
+      destinationId: destinationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(destinationId),
+      destinationMinor: destinationMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(destinationMinor),
+      details: details == null && nullToAbsent
+          ? const Value.absent()
+          : Value(details),
+      autoPost: autoPost == null && nullToAbsent
+          ? const Value.absent()
+          : Value(autoPost),
+      goalId: goalId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalId),
     );
   }
 
@@ -3714,6 +3877,11 @@ class RecurringRuleRow extends DataClass
       interval: serializer.fromJson<int>(json['interval']),
       subscription: serializer.fromJson<bool>(json['subscription']),
       active: serializer.fromJson<bool>(json['active']),
+      destinationId: serializer.fromJson<String?>(json['destinationId']),
+      destinationMinor: serializer.fromJson<int?>(json['destinationMinor']),
+      details: serializer.fromJson<String?>(json['details']),
+      autoPost: serializer.fromJson<bool?>(json['autoPost']),
+      goalId: serializer.fromJson<String?>(json['goalId']),
     );
   }
   @override
@@ -3732,6 +3900,11 @@ class RecurringRuleRow extends DataClass
       'interval': serializer.toJson<int>(interval),
       'subscription': serializer.toJson<bool>(subscription),
       'active': serializer.toJson<bool>(active),
+      'destinationId': serializer.toJson<String?>(destinationId),
+      'destinationMinor': serializer.toJson<int?>(destinationMinor),
+      'details': serializer.toJson<String?>(details),
+      'autoPost': serializer.toJson<bool?>(autoPost),
+      'goalId': serializer.toJson<String?>(goalId),
     };
   }
 
@@ -3748,6 +3921,11 @@ class RecurringRuleRow extends DataClass
     int? interval,
     bool? subscription,
     bool? active,
+    Value<String?> destinationId = const Value.absent(),
+    Value<int?> destinationMinor = const Value.absent(),
+    Value<String?> details = const Value.absent(),
+    Value<bool?> autoPost = const Value.absent(),
+    Value<String?> goalId = const Value.absent(),
   }) => RecurringRuleRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -3761,6 +3939,15 @@ class RecurringRuleRow extends DataClass
     interval: interval ?? this.interval,
     subscription: subscription ?? this.subscription,
     active: active ?? this.active,
+    destinationId: destinationId.present
+        ? destinationId.value
+        : this.destinationId,
+    destinationMinor: destinationMinor.present
+        ? destinationMinor.value
+        : this.destinationMinor,
+    details: details.present ? details.value : this.details,
+    autoPost: autoPost.present ? autoPost.value : this.autoPost,
+    goalId: goalId.present ? goalId.value : this.goalId,
   );
   RecurringRuleRow copyWithCompanion(RecurringRulesCompanion data) {
     return RecurringRuleRow(
@@ -3778,6 +3965,15 @@ class RecurringRuleRow extends DataClass
           ? data.subscription.value
           : this.subscription,
       active: data.active.present ? data.active.value : this.active,
+      destinationId: data.destinationId.present
+          ? data.destinationId.value
+          : this.destinationId,
+      destinationMinor: data.destinationMinor.present
+          ? data.destinationMinor.value
+          : this.destinationMinor,
+      details: data.details.present ? data.details.value : this.details,
+      autoPost: data.autoPost.present ? data.autoPost.value : this.autoPost,
+      goalId: data.goalId.present ? data.goalId.value : this.goalId,
     );
   }
 
@@ -3795,7 +3991,12 @@ class RecurringRuleRow extends DataClass
           ..write('cadence: $cadence, ')
           ..write('interval: $interval, ')
           ..write('subscription: $subscription, ')
-          ..write('active: $active')
+          ..write('active: $active, ')
+          ..write('destinationId: $destinationId, ')
+          ..write('destinationMinor: $destinationMinor, ')
+          ..write('details: $details, ')
+          ..write('autoPost: $autoPost, ')
+          ..write('goalId: $goalId')
           ..write(')'))
         .toString();
   }
@@ -3814,6 +4015,11 @@ class RecurringRuleRow extends DataClass
     interval,
     subscription,
     active,
+    destinationId,
+    destinationMinor,
+    details,
+    autoPost,
+    goalId,
   );
   @override
   bool operator ==(Object other) =>
@@ -3830,7 +4036,12 @@ class RecurringRuleRow extends DataClass
           other.cadence == this.cadence &&
           other.interval == this.interval &&
           other.subscription == this.subscription &&
-          other.active == this.active);
+          other.active == this.active &&
+          other.destinationId == this.destinationId &&
+          other.destinationMinor == this.destinationMinor &&
+          other.details == this.details &&
+          other.autoPost == this.autoPost &&
+          other.goalId == this.goalId);
 }
 
 class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
@@ -3846,6 +4057,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
   final Value<int> interval;
   final Value<bool> subscription;
   final Value<bool> active;
+  final Value<String?> destinationId;
+  final Value<int?> destinationMinor;
+  final Value<String?> details;
+  final Value<bool?> autoPost;
+  final Value<String?> goalId;
   final Value<int> rowid;
   const RecurringRulesCompanion({
     this.id = const Value.absent(),
@@ -3860,6 +4076,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     this.interval = const Value.absent(),
     this.subscription = const Value.absent(),
     this.active = const Value.absent(),
+    this.destinationId = const Value.absent(),
+    this.destinationMinor = const Value.absent(),
+    this.details = const Value.absent(),
+    this.autoPost = const Value.absent(),
+    this.goalId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecurringRulesCompanion.insert({
@@ -3875,6 +4096,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     required int interval,
     required bool subscription,
     required bool active,
+    this.destinationId = const Value.absent(),
+    this.destinationMinor = const Value.absent(),
+    this.details = const Value.absent(),
+    this.autoPost = const Value.absent(),
+    this.goalId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -3899,6 +4125,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     Expression<int>? interval,
     Expression<bool>? subscription,
     Expression<bool>? active,
+    Expression<String>? destinationId,
+    Expression<int>? destinationMinor,
+    Expression<String>? details,
+    Expression<bool>? autoPost,
+    Expression<String>? goalId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3914,6 +4145,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
       if (interval != null) 'interval': interval,
       if (subscription != null) 'subscription': subscription,
       if (active != null) 'active': active,
+      if (destinationId != null) 'destination_id': destinationId,
+      if (destinationMinor != null) 'destination_minor': destinationMinor,
+      if (details != null) 'details': details,
+      if (autoPost != null) 'auto_post': autoPost,
+      if (goalId != null) 'goal_id': goalId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3931,6 +4167,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     Value<int>? interval,
     Value<bool>? subscription,
     Value<bool>? active,
+    Value<String?>? destinationId,
+    Value<int?>? destinationMinor,
+    Value<String?>? details,
+    Value<bool?>? autoPost,
+    Value<String?>? goalId,
     Value<int>? rowid,
   }) {
     return RecurringRulesCompanion(
@@ -3946,6 +4187,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
       interval: interval ?? this.interval,
       subscription: subscription ?? this.subscription,
       active: active ?? this.active,
+      destinationId: destinationId ?? this.destinationId,
+      destinationMinor: destinationMinor ?? this.destinationMinor,
+      details: details ?? this.details,
+      autoPost: autoPost ?? this.autoPost,
+      goalId: goalId ?? this.goalId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3989,6 +4235,21 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     if (active.present) {
       map['active'] = Variable<bool>(active.value);
     }
+    if (destinationId.present) {
+      map['destination_id'] = Variable<String>(destinationId.value);
+    }
+    if (destinationMinor.present) {
+      map['destination_minor'] = Variable<int>(destinationMinor.value);
+    }
+    if (details.present) {
+      map['details'] = Variable<String>(details.value);
+    }
+    if (autoPost.present) {
+      map['auto_post'] = Variable<bool>(autoPost.value);
+    }
+    if (goalId.present) {
+      map['goal_id'] = Variable<String>(goalId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4010,6 +4271,11 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
           ..write('interval: $interval, ')
           ..write('subscription: $subscription, ')
           ..write('active: $active, ')
+          ..write('destinationId: $destinationId, ')
+          ..write('destinationMinor: $destinationMinor, ')
+          ..write('details: $details, ')
+          ..write('autoPost: $autoPost, ')
+          ..write('goalId: $goalId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5600,6 +5866,24 @@ final class $$AccountsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$RecurringRulesTable, List<RecurringRuleRow>>
+  _incomingSchedulesTable(_$LedgerDatabase db) => MultiTypedResultKey.fromTable(
+    db.recurringRules,
+    aliasName: 'accounts__id__recurring_rules__destination_id',
+  );
+
+  $$RecurringRulesTableProcessedTableManager get incomingSchedules {
+    final manager = $$RecurringRulesTableTableManager(
+      $_db,
+      $_db.recurringRules,
+    ).filter((f) => f.destinationId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_incomingSchedulesTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$AccountsTableFilterComposer
@@ -5709,6 +5993,31 @@ class $$AccountsTableFilterComposer
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.recurringRules,
       getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecurringRulesTableFilterComposer(
+            $db: $db,
+            $table: $db.recurringRules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> incomingSchedules(
+    Expression<bool> Function($$RecurringRulesTableFilterComposer f) f,
+  ) {
+    final $$RecurringRulesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.recurringRules,
+      getReferencedColumn: (t) => t.destinationId,
       builder:
           (
             joinBuilder, {
@@ -5884,6 +6193,31 @@ class $$AccountsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> incomingSchedules<T extends Object>(
+    Expression<T> Function($$RecurringRulesTableAnnotationComposer a) f,
+  ) {
+    final $$RecurringRulesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.recurringRules,
+      getReferencedColumn: (t) => t.destinationId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecurringRulesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recurringRules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AccountsTableTableManager
@@ -5903,6 +6237,7 @@ class $$AccountsTableTableManager
             bool sourceEntries,
             bool receivedEntries,
             bool recurringRulesRefs,
+            bool incomingSchedules,
           })
         > {
   $$AccountsTableTableManager(_$LedgerDatabase db, $AccountsTable table)
@@ -5973,6 +6308,7 @@ class $$AccountsTableTableManager
                 sourceEntries = false,
                 receivedEntries = false,
                 recurringRulesRefs = false,
+                incomingSchedules = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5980,6 +6316,7 @@ class $$AccountsTableTableManager
                     if (sourceEntries) db.entries,
                     if (receivedEntries) db.entries,
                     if (recurringRulesRefs) db.recurringRules,
+                    if (incomingSchedules) db.recurringRules,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -6044,6 +6381,26 @@ class $$AccountsTableTableManager
                           referencedColumn: 'account_id',
                           typedResults: items,
                         ),
+                      if (incomingSchedules)
+                        await $_getPrefetchedDataByColumns<
+                          AccountRow,
+                          $AccountsTable,
+                          RecurringRuleRow,
+                          $RecurringRulesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._incomingSchedulesTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).incomingSchedules,
+                          currentColumn: 'id',
+                          referencedColumn: 'destination_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6068,6 +6425,7 @@ typedef $$AccountsTableProcessedTableManager =
         bool sourceEntries,
         bool receivedEntries,
         bool recurringRulesRefs,
+        bool incomingSchedules,
       })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
@@ -8113,6 +8471,25 @@ final class $$GoalsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$RecurringRulesTable, List<RecurringRuleRow>>
+  _recurringRulesRefsTable(_$LedgerDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.recurringRules,
+        aliasName: 'goals__id__recurring_rules__goal_id',
+      );
+
+  $$RecurringRulesTableProcessedTableManager get recurringRulesRefs {
+    final manager = $$RecurringRulesTableTableManager(
+      $_db,
+      $_db.recurringRules,
+    ).filter((f) => f.goalId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_recurringRulesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$GoalsTableFilterComposer
@@ -8170,6 +8547,31 @@ class $$GoalsTableFilterComposer
           }) => $$GoalContributionsTableFilterComposer(
             $db: $db,
             $table: $db.goalContributions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> recurringRulesRefs(
+    Expression<bool> Function($$RecurringRulesTableFilterComposer f) f,
+  ) {
+    final $$RecurringRulesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.recurringRules,
+      getReferencedColumn: (t) => t.goalId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecurringRulesTableFilterComposer(
+            $db: $db,
+            $table: $db.recurringRules,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8272,6 +8674,31 @@ class $$GoalsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> recurringRulesRefs<T extends Object>(
+    Expression<T> Function($$RecurringRulesTableAnnotationComposer a) f,
+  ) {
+    final $$RecurringRulesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.recurringRules,
+      getReferencedColumn: (t) => t.goalId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecurringRulesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recurringRules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$GoalsTableTableManager
@@ -8287,7 +8714,10 @@ class $$GoalsTableTableManager
           $$GoalsTableUpdateCompanionBuilder,
           (GoalRow, $$GoalsTableReferences),
           GoalRow,
-          PrefetchHooks Function({bool goalContributionsRefs})
+          PrefetchHooks Function({
+            bool goalContributionsRefs,
+            bool recurringRulesRefs,
+          })
         > {
   $$GoalsTableTableManager(_$LedgerDatabase db, $GoalsTable table)
     : super(
@@ -8344,38 +8774,61 @@ class $$GoalsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({goalContributionsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (goalContributionsRefs) db.goalContributions,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (goalContributionsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      GoalRow,
-                      $GoalsTable,
-                      ContributionRow,
-                      $GoalContributionsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$GoalsTableReferences
-                          ._goalContributionsRefsTable(db),
-                      managerFromTypedResult: (p0) => $$GoalsTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).goalContributionsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'goal_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({goalContributionsRefs = false, recurringRulesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (goalContributionsRefs) db.goalContributions,
+                    if (recurringRulesRefs) db.recurringRules,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (goalContributionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          GoalRow,
+                          $GoalsTable,
+                          ContributionRow,
+                          $GoalContributionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GoalsTableReferences
+                              ._goalContributionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GoalsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).goalContributionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'goal_id',
+                          typedResults: items,
+                        ),
+                      if (recurringRulesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          GoalRow,
+                          $GoalsTable,
+                          RecurringRuleRow,
+                          $RecurringRulesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GoalsTableReferences
+                              ._recurringRulesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GoalsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).recurringRulesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'goal_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -8392,7 +8845,10 @@ typedef $$GoalsTableProcessedTableManager =
       $$GoalsTableUpdateCompanionBuilder,
       (GoalRow, $$GoalsTableReferences),
       GoalRow,
-      PrefetchHooks Function({bool goalContributionsRefs})
+      PrefetchHooks Function({
+        bool goalContributionsRefs,
+        bool recurringRulesRefs,
+      })
     >;
 typedef $$GoalContributionsTableCreateCompanionBuilder =
     GoalContributionsCompanion Function({
@@ -9076,6 +9532,11 @@ typedef $$RecurringRulesTableCreateCompanionBuilder =
       required int interval,
       required bool subscription,
       required bool active,
+      Value<String?> destinationId,
+      Value<int?> destinationMinor,
+      Value<String?> details,
+      Value<bool?> autoPost,
+      Value<String?> goalId,
       Value<int> rowid,
     });
 typedef $$RecurringRulesTableUpdateCompanionBuilder =
@@ -9092,6 +9553,11 @@ typedef $$RecurringRulesTableUpdateCompanionBuilder =
       Value<int> interval,
       Value<bool> subscription,
       Value<bool> active,
+      Value<String?> destinationId,
+      Value<int?> destinationMinor,
+      Value<String?> details,
+      Value<bool?> autoPost,
+      Value<String?> goalId,
       Value<int> rowid,
     });
 
@@ -9136,6 +9602,40 @@ final class $$RecurringRulesTableReferences
       $_db.categories,
     ).filter((f) => f.name.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_categoryTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountsTable _destinationIdTable(_$LedgerDatabase db) =>
+      db.accounts.createAlias('recurring_rules__destination_id__accounts__id');
+
+  $$AccountsTableProcessedTableManager? get destinationId {
+    final $_column = $_itemColumn<String>('destination_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_destinationIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $GoalsTable _goalIdTable(_$LedgerDatabase db) =>
+      db.goals.createAlias('recurring_rules__goal_id__goals__id');
+
+  $$GoalsTableProcessedTableManager? get goalId {
+    final $_column = $_itemColumn<String>('goal_id');
+    if ($_column == null) return null;
+    final manager = $$GoalsTableTableManager(
+      $_db,
+      $_db.goals,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_goalIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -9224,6 +9724,21 @@ class $$RecurringRulesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get destinationMinor => $composableBuilder(
+    column: $table.destinationMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoPost => $composableBuilder(
+    column: $table.autoPost,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get accountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -9261,6 +9776,52 @@ class $$RecurringRulesTableFilterComposer
           }) => $$CategoriesTableFilterComposer(
             $db: $db,
             $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableFilterComposer get destinationId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.destinationId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$GoalsTableFilterComposer get goalId {
+    final $$GoalsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableFilterComposer(
+            $db: $db,
+            $table: $db.goals,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9355,6 +9916,21 @@ class $$RecurringRulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get destinationMinor => $composableBuilder(
+    column: $table.destinationMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get autoPost => $composableBuilder(
+    column: $table.autoPost,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9392,6 +9968,52 @@ class $$RecurringRulesTableOrderingComposer
           }) => $$CategoriesTableOrderingComposer(
             $db: $db,
             $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableOrderingComposer get destinationId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.destinationId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$GoalsTableOrderingComposer get goalId {
+    final $$GoalsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableOrderingComposer(
+            $db: $db,
+            $table: $db.goals,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9443,6 +10065,17 @@ class $$RecurringRulesTableAnnotationComposer
   GeneratedColumn<bool> get active =>
       $composableBuilder(column: $table.active, builder: (column) => column);
 
+  GeneratedColumn<int> get destinationMinor => $composableBuilder(
+    column: $table.destinationMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get details =>
+      $composableBuilder(column: $table.details, builder: (column) => column);
+
+  GeneratedColumn<bool> get autoPost =>
+      $composableBuilder(column: $table.autoPost, builder: (column) => column);
+
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -9480,6 +10113,52 @@ class $$RecurringRulesTableAnnotationComposer
           }) => $$CategoriesTableAnnotationComposer(
             $db: $db,
             $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableAnnotationComposer get destinationId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.destinationId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$GoalsTableAnnotationComposer get goalId {
+    final $$GoalsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goals,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9532,6 +10211,8 @@ class $$RecurringRulesTableTableManager
           PrefetchHooks Function({
             bool accountId,
             bool category,
+            bool destinationId,
+            bool goalId,
             bool recurringOccurrencesRefs,
           })
         > {
@@ -9562,6 +10243,11 @@ class $$RecurringRulesTableTableManager
                 Value<int> interval = const Value.absent(),
                 Value<bool> subscription = const Value.absent(),
                 Value<bool> active = const Value.absent(),
+                Value<String?> destinationId = const Value.absent(),
+                Value<int?> destinationMinor = const Value.absent(),
+                Value<String?> details = const Value.absent(),
+                Value<bool?> autoPost = const Value.absent(),
+                Value<String?> goalId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecurringRulesCompanion(
                 id: id,
@@ -9576,6 +10262,11 @@ class $$RecurringRulesTableTableManager
                 interval: interval,
                 subscription: subscription,
                 active: active,
+                destinationId: destinationId,
+                destinationMinor: destinationMinor,
+                details: details,
+                autoPost: autoPost,
+                goalId: goalId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9592,6 +10283,11 @@ class $$RecurringRulesTableTableManager
                 required int interval,
                 required bool subscription,
                 required bool active,
+                Value<String?> destinationId = const Value.absent(),
+                Value<int?> destinationMinor = const Value.absent(),
+                Value<String?> details = const Value.absent(),
+                Value<bool?> autoPost = const Value.absent(),
+                Value<String?> goalId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecurringRulesCompanion.insert(
                 id: id,
@@ -9606,6 +10302,11 @@ class $$RecurringRulesTableTableManager
                 interval: interval,
                 subscription: subscription,
                 active: active,
+                destinationId: destinationId,
+                destinationMinor: destinationMinor,
+                details: details,
+                autoPost: autoPost,
+                goalId: goalId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -9620,6 +10321,8 @@ class $$RecurringRulesTableTableManager
               ({
                 accountId = false,
                 category = false,
+                destinationId = false,
+                goalId = false,
                 recurringOccurrencesRefs = false,
               }) {
                 return PrefetchHooks(
@@ -9663,6 +10366,28 @@ class $$RecurringRulesTableTableManager
                             referencedColumn: $$RecurringRulesTableReferences
                                 ._categoryTable(db)
                                 .name,
+                          ) as T;
+                        }
+                        if (destinationId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.destinationId,
+                            referencedTable: $$RecurringRulesTableReferences
+                                ._destinationIdTable(db),
+                            referencedColumn: $$RecurringRulesTableReferences
+                                ._destinationIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (goalId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.goalId,
+                            referencedTable: $$RecurringRulesTableReferences
+                                ._goalIdTable(db),
+                            referencedColumn: $$RecurringRulesTableReferences
+                                ._goalIdTable(db)
+                                .id,
                           ) as T;
                         }
 
@@ -9713,6 +10438,8 @@ typedef $$RecurringRulesTableProcessedTableManager =
       PrefetchHooks Function({
         bool accountId,
         bool category,
+        bool destinationId,
+        bool goalId,
         bool recurringOccurrencesRefs,
       })
     >;

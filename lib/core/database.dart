@@ -123,6 +123,12 @@ class RecurringRules extends Table {
   IntColumn get interval => integer()();
   BoolColumn get subscription => boolean()();
   BoolColumn get active => boolean()();
+  @ReferenceName('incomingSchedules')
+  TextColumn get destinationId => text().nullable().references(Accounts, #id)();
+  IntColumn get destinationMinor => integer().nullable()();
+  TextColumn get details => text().nullable()();
+  BoolColumn get autoPost => boolean().nullable()();
+  TextColumn get goalId => text().nullable().references(Goals, #id)();
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -197,7 +203,7 @@ class LedgerDatabase extends _$LedgerDatabase {
   LedgerDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -214,6 +220,16 @@ class LedgerDatabase extends _$LedgerDatabase {
       if (from < 4) {
         await migrator.addColumn(entries, entries.destinationMinor);
         await migrator.createTable(exchangeRatesTable);
+      }
+      if (from >= 2 && from < 5) {
+        await migrator.addColumn(recurringRules, recurringRules.destinationId);
+        await migrator.addColumn(
+          recurringRules,
+          recurringRules.destinationMinor,
+        );
+        await migrator.addColumn(recurringRules, recurringRules.details);
+        await migrator.addColumn(recurringRules, recurringRules.autoPost);
+        await migrator.addColumn(recurringRules, recurringRules.goalId);
       }
     },
     beforeOpen: (_) async {

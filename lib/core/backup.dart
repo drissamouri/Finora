@@ -12,6 +12,7 @@ import 'investment_repository.dart';
 import 'ledger.dart';
 import 'money.dart';
 import 'planning.dart';
+import 'recurring_repository.dart';
 
 const maxBackupBytes = 32 * 1024 * 1024;
 const _header = [71, 76, 66, 49]; // GLB1
@@ -170,8 +171,11 @@ class LedgerBackup {
       }
       DateTime.parse(row.month);
     }
-    for (final value in rows[db.goals.actualTableName]!) {
-      final row = GoalRow.fromJson(value);
+    final goals = {
+      for (final value in rows[db.goals.actualTableName]!)
+        value['id'] as String: GoalRow.fromJson(value),
+    };
+    for (final row in goals.values) {
       if (row.target <= 0 ||
           !validMinor(row.target) ||
           !currencyDigits.containsKey(row.currency)) {
@@ -199,21 +203,37 @@ class LedgerBackup {
     }
     for (final value in rows[db.recurringRules.actualTableName]!) {
       final row = RecurringRuleRow.fromJson(value);
-      final kind = EntryKind.values.byName(row.kind);
+      final rule = ScheduledRule.fromRow(row);
+      final kind = rule.kind;
+      final source = accounts[row.accountId];
+      final destination = accounts[row.destinationId];
+      final goal = goals[row.goalId];
       if (row.minor <= 0 ||
           !validMinor(row.minor) ||
           row.interval < 1 ||
           row.interval > 3650 ||
-          (kind != EntryKind.income && kind != EntryKind.expense) ||
-          (row.subscription && kind != EntryKind.expense)) {
+          !validScheduledKind(kind, row.subscription) ||
+          !validScheduledSplits(rule) ||
+          source == null ||
+          (row.destinationId != null &&
+              (destination == null || source.id == destination.id)) ||
+          (kind.requiresDestination != (destination != null)) ||
+          !validDestinationMinor(
+            kind,
+            source.currency,
+            destination?.currency,
+            row.destinationMinor,
+          ) ||
+          (row.goalId != null &&
+              (goal == null ||
+                  kind != EntryKind.transfer ||
+                  !rule.autoPost ||
+                  rule.schedule.cadence != Cadence.monthly ||
+                  goal.currency != source.currency ||
+                  goal.currency != destination?.currency ||
+                  destination?.kind != AccountKind.savings.name))) {
         throw const FormatException('Invalid recurring rule.');
       }
-      Schedule(
-        DateTime.parse(row.startOn),
-        Cadence.values.byName(row.cadence),
-        interval: row.interval,
-        until: row.untilOn == null ? null : DateTime.parse(row.untilOn!),
-      );
     }
     for (final value in rows[db.recurringOccurrences.actualTableName]!) {
       DateTime.parse(OccurrenceRow.fromJson(value).postedOn);
@@ -342,7 +362,7 @@ Future<Map<String, dynamic>> _decrypt(Uint8List bytes, String password) async {
   if (bytes.length < 48 ||
       bytes.length > maxBackupBytes ||
       !_header.indexed.every((part) => bytes[part.$1] == part.$2)) {
-    throw const FormatException('Choose a valid GlassLedger backup.');
+    throw const FormatException('Choose a valid Finora backup.');
   }
   final salt = bytes.sublist(4, 20);
   final box = SecretBox.fromConcatenation(

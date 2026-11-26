@@ -1,4 +1,4 @@
-name: GlassLedger builds
+name: Finora builds
 
 on:
   push:
@@ -106,7 +106,7 @@ jobs:
       - id: windows_artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: GlassLedger-Windows-${{ needs.version.outputs.name }}
+          name: Finora-Windows-${{ needs.version.outputs.name }}
           path: release/windows/
           if-no-files-found: error
           retention-days: 30
@@ -173,7 +173,7 @@ jobs:
       - id: android_artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: GlassLedger-Android-${{ needs.version.outputs.name }}
+          name: Finora-Android-${{ needs.version.outputs.name }}
           path: release/android/
           if-no-files-found: error
           retention-days: 30
@@ -200,19 +200,19 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: GlassLedger-Windows-${{ needs.version.outputs.name }}
+          name: Finora-Windows-${{ needs.version.outputs.name }}
           path: release/windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: GlassLedger-Android-${{ needs.version.outputs.name }}
+          name: Finora-Android-${{ needs.version.outputs.name }}
           path: release/android
       - name: Assemble release with verification records
         run: python scripts/ci/assemble_release.py
       - id: distribution
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: GlassLedger-Release-${{ needs.version.outputs.name }}
-          path: GlassLedger-Release/
+          name: Finora-Release-${{ needs.version.outputs.name }}
+          path: Finora-Release/
           if-no-files-found: error
           retention-days: 30
       - name: Link the complete release

@@ -61,7 +61,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('GlassLedger is locked'), findsOneWidget);
+    expect(find.text('Finora is locked'), findsOneWidget);
     expect(ledgerOpened, isFalse);
     expect(find.text('Net worth'), findsNothing);
 
@@ -83,7 +83,7 @@ void main() {
     expect(find.text('Save transaction'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pumpAndSettle();
-    expect(find.text('GlassLedger is locked'), findsOneWidget);
+    expect(find.text('Finora is locked'), findsOneWidget);
     expect(find.text('Save transaction'), findsNothing);
     expect(find.text('Net worth'), findsNothing);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -102,7 +102,7 @@ void main() {
     expect(find.text('Net worth'), findsOneWidget);
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
-    expect(find.text('GlassLedger is locked'), findsOneWidget);
+    expect(find.text('Finora is locked'), findsOneWidget);
     expect(find.text('Net worth'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

@@ -6,6 +6,7 @@ import 'package:glassledger/app/app.dart';
 import 'package:glassledger/app/state.dart';
 import 'package:glassledger/core/database.dart';
 import 'package:glassledger/core/repository.dart';
+import 'package:glassledger/features/dashboard/dashboard.dart';
 
 import 'support/app_lock_fakes.dart';
 
@@ -45,6 +46,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Net worth'), findsOneWidget);
       expect(find.text('5,000.00 MAD'), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byType(DashboardPage),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Goals'), findsOneWidget);
+      expect(find.text('Subscriptions'), findsOneWidget);
+      expect(find.text('Budgets'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

@@ -1,16 +1,18 @@
-# GlassLedger
+# Finora
 
-GlassLedger is an offline personal finance app for Windows and Android. It includes separate accounts, transaction tracking, budgets, savings goals, recurring payments, forecasts, debt estimates, a manual investment portfolio, reports, and encrypted backups. Real ledgers start empty.
+Finora is an offline personal finance app for Windows and Android. It includes accounts, income, expenses, transfers, goals, subscriptions, savings projections, reports, and encrypted backups. New ledgers start empty.
 
 ## Installation
 
-Use the verified **GlassLedger-Release** artifact from the successful GitHub Actions build. It contains **GlassLedger-Setup.exe**, **GlassLedger.apk**, and plain-language installation instructions. End users do not need a software development kit. See [release status](PROGRESS.md) for verified availability and [release build instructions](docs/release-builds.md) for the maintained source workflow.
+The **Finora-Release** package contains **Finora-Setup.exe**, **Finora.apk**, and installation instructions. It installs without a development toolkit. See [release status](PROGRESS.md) and [release build instructions](docs/release-builds.md).
 
 ## Ledger and privacy
 
-Money is stored in integer minor units. An owned transfer posts separate amounts to its two accounts, loan principal reduces cash and the amount owed, and refunds offset expenses. Goal allocations are virtual. Recurring transactions are recorded when confirmed.
+Finora stores amounts in integer minor units. New income, expenses, and transfers default to monthly recurrence. Turn off **Repeat monthly** to save a one-time entry. Finora posts due automatic entries when it opens or resumes. The **Scheduled transactions** menu inside Transactions lets you pause or resume a schedule. Existing manual schedules can be recorded when due.
 
-Enter dated exchange rates in Settings. Combined balances use the report date. Income and expense conversions use their posting dates. Missing rates leave the affected totals unavailable. Account views retain their native amounts, and budgets, debt tools, and available-to-spend estimates retain their currency-specific amounts.
+New goals move funds from the chosen source to a dedicated savings account inside the ledger. Scheduled contributions stop at the target and skip months with insufficient funds. Analytics projects scheduled income and spending and estimates how much remains after funding goals over the next 1, 3, 6, and 12 months.
+
+Enter dated exchange rates in Settings. Combined balances use the report date, recorded income and expenses use their posting dates, and projections use the rates available today. Missing rates leave the affected totals unavailable.
 
 Use **Settings → Data and backups** to preview/import a CSV, export data, or make a password-encrypted backup. A restore replaces the ledger in one transaction. See [data protection](docs/security.md) for details.
 

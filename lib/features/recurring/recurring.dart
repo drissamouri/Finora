@@ -14,17 +14,8 @@ import '../../core/recurring_repository.dart';
 import '../../core/repository.dart';
 import '../accounts/accounts.dart';
 
-final recurringRepositoryProvider = FutureProvider(
-  (ref) async =>
-      RecurringRepository(await ref.watch(repositoryProvider.future)),
-);
-final recurringProvider = StreamProvider((ref) async* {
-  final repository = await ref.watch(recurringRepositoryProvider.future);
-  yield* repository.watch();
-});
-
-class RecurringPage extends ConsumerWidget {
-  const RecurringPage({super.key});
+class SubscriptionsPage extends ConsumerWidget {
+  const SubscriptionsPage({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final snapshot = ref.watch(ledgerProvider).value;
@@ -36,18 +27,24 @@ class RecurringPage extends ConsumerWidget {
       if (snapshot.accounts.every((item) => item.archived)) {
         showAccountEditor(context, snapshot.currency);
       } else {
-        showEditor<bool>(context, RuleEditor(snapshot: snapshot, rule: rule));
+        showEditor<bool>(
+          context,
+          RuleEditor(snapshot: snapshot, rule: rule, subscriptionsOnly: true),
+        );
       }
     }
 
     return state.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) =>
-          const Center(child: Text('Could not load recurring payments.')),
+          const Center(child: Text('Could not load subscriptions.')),
       data: (data) {
+        final subscriptions = data.rules
+            .where((rule) => rule.subscription)
+            .toList();
         final today = dayOnly(DateTime.now());
         final accounts = {for (final item in snapshot.accounts) item.id: item};
-        final monthly = data.rules
+        final monthly = subscriptions
             .where(
               (rule) =>
                   rule.subscription &&
@@ -71,15 +68,16 @@ class RecurringPage extends ConsumerWidget {
             });
         return PageBody(
           children: [
-            if (data.rules.isEmpty)
+            if (subscriptions.isEmpty)
               EmptyPanel(
-                icon: Icons.event_repeat,
-                title: 'Set up repeating payments',
-                detail: 'Schedule a bill, subscription, or income and record each occurrence when it happens.',
+                icon: Icons.subscriptions_outlined,
+                title: 'Track your subscriptions',
+                detail:
+                    'Choose a payment account, amount, and billing frequency.',
                 action: FilledButton.icon(
                   onPressed: edit,
                   icon: const Icon(Icons.add),
-                  label: const Text('Create recurring payment'),
+                  label: const Text('Add subscription'),
                 ),
               )
             else ...[
@@ -104,30 +102,40 @@ class RecurringPage extends ConsumerWidget {
                     FilledButton.tonalIcon(
                       onPressed: edit,
                       icon: const Icon(Icons.add),
-                      label: const Text('New rule'),
+                      label: const Text('Add subscription'),
                     ),
                   ],
                 ),
               ),
-              for (final rule in data.rules)
+              for (final rule in subscriptions)
                 GlassPanel(
                   padding: const EdgeInsets.all(8),
                   child: ListTile(
-                    leading: Icon(
-                      rule.subscription
-                          ? Icons.subscriptions_outlined
-                          : Icons.event_repeat,
-                    ),
+                    leading: const Icon(Icons.subscriptions_outlined),
                     title: Text(rule.title),
                     subtitle: Text(
-                      '${rule.kind.label} · ${rule.schedule.cadence.label}${rule.active ? '' : ' · Paused'}',
+                      '${rule.schedule.cadence.label} · ${formatMinor(rule.minor, accounts[rule.accountId]!.currency)}${rule.active ? '' : ' · Paused'}',
                     ),
-                    trailing: Text(
-                      formatMinor(
-                        rule.minor,
-                        accounts[rule.accountId]!.currency,
+                    trailing: switch (data.nextManualDue(rule, today)) {
+                      final date? => TextButton(
+                        onPressed: () async {
+                          try {
+                            final repository = await ref.read(
+                              recurringRepositoryProvider.future,
+                            );
+                            await repository.post(rule.id, date);
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(userError(error))),
+                              );
+                            }
+                          }
+                        },
+                        child: const Text('Record due'),
                       ),
-                    ),
+                      null => const Icon(Icons.chevron_right),
+                    },
                     onTap: () => edit(rule),
                   ),
                 ),
@@ -140,9 +148,15 @@ class RecurringPage extends ConsumerWidget {
 }
 
 class RuleEditor extends ConsumerStatefulWidget {
-  const RuleEditor({super.key, required this.snapshot, this.rule});
+  const RuleEditor({
+    super.key,
+    required this.snapshot,
+    this.rule,
+    this.subscriptionsOnly = false,
+  });
   final LedgerSnapshot snapshot;
   final ScheduledRule? rule;
+  final bool subscriptionsOnly;
 
   @override
   ConsumerState<RuleEditor> createState() => _RuleEditorState();
@@ -160,8 +174,11 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
   late Cadence cadence = widget.rule?.schedule.cadence ?? Cadence.monthly;
   late DateTime start = widget.rule?.schedule.start ?? DateTime.now();
   late DateTime? until = widget.rule?.schedule.until;
-  late String? category = widget.rule?.category;
-  late bool subscription = widget.rule?.subscription ?? false;
+  late String? category =
+      widget.rule?.category ??
+      (widget.subscriptionsOnly ? 'Subscriptions' : null);
+  late bool subscription =
+      widget.subscriptionsOnly || (widget.rule?.subscription ?? false);
   late bool active = widget.rule?.active ?? true;
   late final name = TextEditingController(text: widget.rule?.title);
   late final amount = TextEditingController(
@@ -190,26 +207,31 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: widget.rule == null
+    title: widget.subscriptionsOnly
+        ? widget.rule == null
+              ? 'Add subscription'
+              : 'Edit subscription'
+        : widget.rule == null
         ? 'New recurring payment'
         : 'Edit recurring payment',
-    action: 'Save rule',
+    action: widget.subscriptionsOnly ? 'Save subscription' : 'Save rule',
     fields: [
       TextField(
         controller: name,
         decoration: const InputDecoration(labelText: 'Name'),
       ),
-      ChoiceField(
-        label: 'Type',
-        value: kind,
-        options: {
-          EntryKind.income: EntryKind.income.label,
-          EntryKind.expense: EntryKind.expense.label,
-        },
-        onChanged: (value) {
-          if (value != null) setState(() => kind = value);
-        },
-      ),
+      if (!widget.subscriptionsOnly)
+        ChoiceField(
+          label: 'Type',
+          value: kind,
+          options: {
+            EntryKind.income: EntryKind.income.label,
+            EntryKind.expense: EntryKind.expense.label,
+          },
+          onChanged: (value) {
+            if (value != null) setState(() => kind = value);
+          },
+        ),
       ChoiceField(
         label: 'Account',
         value: account,
@@ -252,7 +274,7 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
         value: until,
         onChanged: (value) => setState(() => until = value),
       ),
-      if (kind == EntryKind.expense)
+      if (!widget.subscriptionsOnly && kind == EntryKind.expense)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Subscription'),
@@ -282,9 +304,14 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
           Schedule(start, cadence, interval: every, until: until),
           category: category,
           subscription: kind == EntryKind.expense && subscription,
-          active: active,
+          active: widget.rule?.active ?? active,
+          autoPost: widget.rule?.autoPost ?? widget.subscriptionsOnly,
         ),
       );
+      if (widget.rule != null && widget.rule!.active != active) {
+        await repository.setActive(widget.rule!.id, active);
+      }
+      await repository.postDue(DateTime.now());
     },
   );
 }

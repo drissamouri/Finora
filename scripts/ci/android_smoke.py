@@ -72,7 +72,7 @@ if __name__ == "__main__":
     adb("shell", "settings", "put", "secure", "user_setup_complete", "1")
     adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
     launch()
-    wait_for("Welcome to GlassLedger")
+    wait_for("Welcome to Finora")
     enter("First account", "Checking", 0)
     enter("Opening balance", "5000", 1)
     tap("Open my ledger")

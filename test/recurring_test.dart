@@ -5,8 +5,121 @@ import 'package:glassledger/core/ledger.dart';
 import 'package:glassledger/core/planning.dart';
 import 'package:glassledger/core/recurring_repository.dart';
 import 'package:glassledger/core/repository.dart';
+import 'package:glassledger/core/savings_projection.dart';
 
 void main() {
+  test('funded goals debit the selected account and projections cap contributions at the target', () async {
+    final ledger = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
+    addTearDown(ledger.db.close);
+    final recurring = RecurringRepository(ledger);
+    final account = await ledger.addAccount(
+      'Checking',
+      'MAD',
+      AccountKind.checking,
+      6000,
+    );
+    final date = dayOnly(DateTime.now());
+    final nextMonth = DateTime(date.year, date.month + 1);
+    final goalId = await recurring.saveFundedGoal(
+      name: 'Trip',
+      sourceId: account,
+      target: 4000,
+      monthly: 2500,
+      start: date,
+    );
+    await recurring.saveMonthly(
+      Entry(
+        id: 'salary',
+        accountId: account,
+        kind: EntryKind.income,
+        minor: 1000,
+        date: nextMonth,
+        title: 'Salary',
+      ),
+    );
+    await recurring.save(
+      ScheduledRule(
+        'subscription',
+        'Music',
+        account,
+        EntryKind.expense,
+        200,
+        Schedule(nextMonth, Cadence.monthly),
+        subscription: true,
+      ),
+    );
+    final snapshot = await ledger.read();
+    final goalAccount = snapshot.accounts.singleWhere(
+      (item) => item.id != account,
+    );
+    await recurring.save(
+      ScheduledRule(
+        'withdrawal',
+        'One scheduled withdrawal',
+        goalAccount.id,
+        EntryKind.transfer,
+        1000,
+        Schedule(nextMonth, Cadence.monthly, until: nextMonth),
+        destinationId: account,
+      ),
+    );
+    expect(snapshot.goals.single.id, goalId);
+    expect(snapshot.goals.single.allocated, 2500);
+    expect(snapshot.summary(date).balances[account], 3500);
+    expect(snapshot.entries.single.goalFunding, isTrue);
+    expect(snapshot.summary(date).expenses, 0);
+    await expectLater(
+      ledger.deleteEntry(snapshot.entries.single),
+      throwsArgumentError,
+    );
+    final projection = projectSavings(
+      snapshot,
+      await recurring.watch().first,
+      date,
+    );
+    expect(projection.map((point) => point.months), [1, 3, 6, 12]);
+    expect(projection.map((point) => point.saved), [800, 2400, 4800, 9600]);
+    expect(projection.map((point) => point.unspent), [-700, 900, 3300, 8100]);
+  });
+
+  test('monthly transfers preserve both legs without reposting', () async {
+    final ledger = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
+    addTearDown(ledger.db.close);
+    final recurring = RecurringRepository(ledger);
+    final source = await ledger.addAccount(
+      'Checking',
+      'MAD',
+      AccountKind.checking,
+      50000,
+    );
+    final destination = await ledger.addAccount(
+      'Savings',
+      'EUR',
+      AccountKind.savings,
+      0,
+    );
+    final today = dayOnly(DateTime.now());
+    final start = DateTime(today.year, today.month - 1, 1);
+    await recurring.saveMonthly(
+      Entry(
+        id: 'first',
+        accountId: source,
+        destinationId: destination,
+        kind: EntryKind.transfer,
+        minor: 11000,
+        destinationMinor: 1000,
+        date: start,
+        title: 'Monthly transfer',
+        notes: 'Save in euros',
+      ),
+    );
+    await Future.wait([recurring.postDue(today), recurring.postDue(today)]);
+    final rows = (await ledger.watch().first).entries;
+    expect(rows, hasLength(2));
+    expect(rows.map((row) => row.destinationMinor), everyElement(1000));
+    expect(rows.map((row) => row.notes), everyElement('Save in euros'));
+  });
+
   test(
     'repeated and concurrent posting leaves one ledger entry for an occurrence',
     () async {

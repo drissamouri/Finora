@@ -4,12 +4,12 @@ import os
 from pathlib import Path
 import shutil
 
-destination = Path("GlassLedger-Release")
+destination = Path("Finora-Release")
 destination.mkdir()
 records = []
 for platform, filename in (
-    ("windows", "GlassLedger-Setup.exe"),
-    ("android", "GlassLedger.apk"),
+    ("windows", "Finora-Setup.exe"),
+    ("android", "Finora.apk"),
 ):
     folder = Path("release") / platform
     source = folder / filename

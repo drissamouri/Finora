@@ -10,7 +10,7 @@ import '../../app/glass.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
-import '../budgets/budgets.dart';
+import '../../core/savings_projection.dart';
 import '../dashboard/dashboard.dart';
 
 class AnalyticsPage extends ConsumerWidget {
@@ -22,7 +22,7 @@ class AnalyticsPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final now = DateTime.now();
-    final summary = snapshot.summary(now);
+    final schedules = ref.watch(recurringProvider);
     final month = DateFormat.yMMMM().format(now);
     final report = snapshot.currencyReport(now);
     final activity = report.activity;
@@ -33,13 +33,58 @@ class AnalyticsPage extends ConsumerWidget {
     final top = merchants.entries.where((item) => item.value > 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final savingsRate = activity?.savingsRate;
-    final trackedBudgets = snapshot.budgetsFor(now).toList();
-    final withinBudget = trackedBudgets
-        .where((budget) => budgetActual(budget, summary) <= budget.limit)
-        .length;
-
     return PageBody(
       children: [
+        GlassPanel(
+          emphasis: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Projected savings',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Estimates use your scheduled income, expenses, subscriptions, and goal contributions.',
+              ),
+              const SizedBox(height: 12),
+              schedules.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) =>
+                    const Text('Could not load the savings projection.'),
+                data: (state) {
+                  final projection = projectSavings(snapshot, state, now);
+                  String amount(int? value) => value == null
+                      ? '—'
+                      : formatMinor(value, snapshot.currency);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final point in projection)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            'Next ${point.months} ${point.months == 1 ? 'month' : 'months'}',
+                          ),
+                          subtitle: Text(
+                            '${amount(point.saved)} saved before goal funding',
+                          ),
+                          trailing: Text('${amount(point.unspent)} unspent'),
+                        ),
+                      if (projection.any(
+                        (point) => point.saved == null || point.unspent == null,
+                      ))
+                        const Text(
+                          'A total is unavailable when a required exchange rate is missing or its amount is outside the supported range.',
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
         CashFlowCard(snapshot: snapshot),
         SpendingCard(
           currency: snapshot.currency,
@@ -77,16 +122,6 @@ class AnalyticsPage extends ConsumerWidget {
                   activity == null || activity.income == 0
                       ? '—'
                       : '${(activity.expenses * 100 / activity.income).toStringAsFixed(1)}%',
-                ),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Budget adherence'),
-                subtitle: Text('Limits met for ${snapshot.currency} accounts'),
-                trailing: Text(
-                  trackedBudgets.isEmpty
-                      ? '—'
-                      : '$withinBudget / ${trackedBudgets.length}',
                 ),
               ),
               if (activity != null && previous != null && previous.expenses > 0)
@@ -144,7 +179,6 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final end = DateTime(month.year, month.month + 1, 0);
     final now = DateTime.now();
     final through = end.isAfter(now) ? now : end;
-    final summary = snapshot.summary(through);
     final report = snapshot.currencyReport(through);
     final balances = report.balances;
     final activity = report.activity;
@@ -156,7 +190,6 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       ('Liabilities', balances?.liabilities),
       ('Net worth', balances?.netWorth),
     ];
-    final budgets = snapshot.budgetsFor(month).toList();
     final theme = Theme.of(context);
 
     Future<void> export() async {
@@ -257,29 +290,6 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           categories: activity?.byCategory ?? const {},
           issue: report.activityIssue,
         ),
-        if (budgets.isNotEmpty)
-          GlassPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Budget performance · ${snapshot.currency} accounts',
-                  style: theme.textTheme.titleLarge,
-                ),
-                for (final budget in budgets)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(budget.category),
-                    subtitle: Text(
-                      '${formatMinor(budgetActual(budget, summary), snapshot.currency)} spent',
-                    ),
-                    trailing: Text(
-                      '${formatMinor(BudgetResult(budget.limit, budgetActual(budget, summary)).remaining, snapshot.currency)} left',
-                    ),
-                  ),
-              ],
-            ),
-          ),
       ],
     );
   }

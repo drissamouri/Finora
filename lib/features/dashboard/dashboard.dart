@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/glass.dart';
@@ -13,10 +12,6 @@ import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
 import '../accounts/accounts.dart';
-import '../budgets/budgets.dart';
-import '../goals/goals.dart';
-import '../transactions/transactions.dart';
-import 'dashboard_plans.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -28,294 +23,78 @@ class DashboardPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final now = DateTime.now();
-    final summary = snapshot.summary(now);
-    final currency = snapshot.currency;
-    final lastMonth = DateTime(now.year, now.month, 0);
     final report = snapshot.currencyReport(now);
-    final balances = report.balances;
-    final activity = report.activity;
-    final (prior, _) = currencyBalances(
-      snapshot.accounts,
-      snapshot.entries,
-      currency: currency,
-      rates: snapshot.rates,
-      through: lastMonth,
-    );
-    final budgets = snapshot.budgetsFor(now).toList();
-    final overall = budgets
-        .where((budget) => budget.category == overallCategory)
-        .firstOrNull;
-    final budgetRemaining = overall == null
-        ? budgets.fold(
-            0,
-            (total, budget) =>
-                total + budget.limit - budgetActual(budget, summary),
-          )
-        : overall.limit - summary.expenses;
-    final recent = snapshot.entries.take(5);
-    final goals = snapshot.goals.take(3);
     final theme = Theme.of(context);
     String amount(int? value) =>
-        value == null ? '—' : formatMinor(value, currency);
+        value == null ? '—' : formatMinor(value, snapshot.currency);
 
-    return PageBody(
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            '${DateFormat.yMMMM().format(now)}  ·  Combined in $currency',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        if (snapshot.accounts.isEmpty)
-          EmptyPanel(
-            icon: Icons.account_balance_wallet_outlined,
-            title: 'Make this ledger yours',
-            detail: 'Add an account to see your balances and record your first transaction.',
-            action: FilledButton.icon(
-              onPressed: () => showAccountEditor(context, currency),
-              icon: const Icon(Icons.add),
-              label: const Text('Add an account'),
-            ),
-          ),
-        GlassPanel(
-          emphasis: true,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: theme.colorScheme.primary,
-                    size: 19,
-                  ),
-                  const SizedBox(width: 8),
-                  Text('Net worth', style: theme.textTheme.titleMedium),
-                ],
-              ),
-              const SizedBox(height: 7),
-              Text(
-                amount(balances?.netWorth),
-                style: theme.textTheme.displaySmall,
-              ),
-              if (report.balanceIssue case final issue?)
-                Text(issue, style: theme.textTheme.bodySmall),
-              if (balances != null &&
-                  prior != null &&
-                  snapshot.entries.any(
-                    (entry) => !entry.date.isAfter(lastMonth),
-                  )) ...[
-                const SizedBox(height: 7),
-                Text(
-                  '${balances.netWorth >= prior.netWorth ? '+' : ''}'
-                  '${formatMinor(balances.netWorth - prior.netWorth, currency)} since last month',
-                  style: TextStyle(
-                    color: balances.netWorth >= prior.netWorth
-                        ? positive(context)
-                        : negative(context),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 28,
-                runSpacing: 12,
-                children: [
-                  _Value('Assets', amount(balances?.assets)),
-                  _Value('Liabilities', amount(balances?.liabilities)),
-                  _Value('Available cash', amount(balances?.cash)),
-                  _Value('Account savings', amount(balances?.savings)),
-                ],
-              ),
-            ],
-          ),
-        ),
-        LayoutBuilder(
-          builder: (context, box) {
-            final values = [
-              _Value(
-                'Income',
-                amount(activity?.income),
-                color: positive(context),
-                icon: Icons.south_west,
-              ),
-              _Value(
-                'Expenses',
-                amount(activity?.expenses),
-                color: negative(context),
-                icon: Icons.north_east,
-              ),
-              _Value(
-                'Cash flow',
-                amount(activity?.cashFlow),
-                icon: Icons.swap_vert,
-              ),
-              _Value(
-                'Savings rate',
-                activity?.savingsRate == null
-                    ? '—'
-                    : '${(activity!.savingsRate! * 100).toStringAsFixed(1)}%',
-                icon: Icons.savings_outlined,
-              ),
-            ];
-            final columns = box.maxWidth >= 850
-                ? 4
-                : box.maxWidth >= 420
-                ? 2
-                : 1;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final item in values)
-                  SizedBox(
-                    width: (box.maxWidth - (columns - 1) * 12) / columns,
-                    child: GlassPanel(
-                      padding: const EdgeInsets.all(15),
-                      child: item,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-        LayoutBuilder(
-          builder: (context, box) {
-            final cash = CashFlowCard(snapshot: snapshot);
-            final spend = SpendingCard(
-              currency: currency,
-              categories: activity?.byCategory ?? const {},
-              issue: report.activityIssue,
-            );
-            return box.maxWidth < 760
-                ? Column(children: [cash, const SizedBox(height: 16), spend])
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 5, child: cash),
-                      const SizedBox(width: 16),
-                      Expanded(flex: 3, child: spend),
-                    ],
-                  );
-          },
-        ),
-        if (budgets.isNotEmpty)
-          GlassPanel(
-            child: Row(
-              children: [
-                const Icon(Icons.donut_small_outlined),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Value(
-                    'Budget remaining · $currency accounts',
-                    formatMinor(budgetRemaining, currency),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/budgets'),
-                  child: const Text('Budgets'),
-                ),
-              ],
-            ),
-          ),
-        if (snapshot.accounts.isNotEmpty &&
-            (snapshot.preferences['showSafeToSpend'] != 'false' ||
-                snapshot.preferences['showUpcoming'] != 'false'))
-          DashboardPlans(snapshot: snapshot, summary: summary, today: now),
-        if (goals.isNotEmpty && snapshot.preferences['showGoals'] != 'false')
-          GlassPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+    return LayoutBuilder(
+      builder: (context, size) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: (size.maxWidth - 32).clamp(120.0, 580.0),
+              child: GlassPanel(
+                emphasis: true,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Savings goals',
-                        style: theme.textTheme.titleLarge,
+                    Text('Net worth', style: theme.textTheme.titleMedium),
+                    Text(
+                      amount(report.balances?.netWorth),
+                      style: theme.textTheme.displaySmall,
+                    ),
+                    if (report.balanceIssue case final issue?)
+                      Text(issue, style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 24),
+                    Text(
+                      DateFormat.yMMMM().format(now),
+                      style: theme.textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final (label, value) in [
+                          ('Income', report.activity?.income),
+                          ('Expenses', report.activity?.expenses),
+                        ])
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(label),
+                                Text(
+                                  amount(value),
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (report.activityIssue case final issue?)
+                      Text(issue, style: theme.textTheme.bodySmall),
+                    if (snapshot.accounts.isEmpty) ...[
+                      const SizedBox(height: 18),
+                      FilledButton.tonalIcon(
+                        onPressed: () =>
+                            showAccountEditor(context, snapshot.currency),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add an account'),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go('/goals'),
-                      child: const Text('View goals'),
-                    ),
+                    ],
                   ],
                 ),
-                for (final goal in goals)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: GoalProgress(
-                      goal: goal,
-                      onTap: () => showGoalDetails(context, goal.id),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
-        GlassPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Recent transactions',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => context.go('/transactions'),
-                    child: const Text('View all'),
-                  ),
-                ],
-              ),
-              if (recent.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'No transactions yet.',
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                )
-              else
-                for (final entry in recent)
-                  EntryTile(entry: entry, snapshot: snapshot),
-            ],
-          ),
         ),
-      ],
-    );
-  }
-}
-
-class _Value extends StatelessWidget {
-  const _Value(this.label, this.amount, {this.color, this.icon});
-  final String label, amount;
-  final Color? color;
-  final IconData? icon;
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, color: color ?? theme.colorScheme.primary, size: 18),
-          const SizedBox(height: 5),
-        ],
-        Text(
-          label,
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 3),
-        Text(amount, style: theme.textTheme.titleLarge?.copyWith(color: color)),
-      ],
+      ),
     );
   }
 }

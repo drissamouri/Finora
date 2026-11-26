@@ -89,11 +89,12 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // CompanyName and ProductName identify the existing ledger and its key storage.
             VALUE "CompanyName", "GlassLedger" "\0"
-            VALUE "FileDescription", "GlassLedger" "\0"
+            VALUE "FileDescription", "Finora" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "glassledger" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 GlassLedger. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Finora. All rights reserved." "\0"
             VALUE "OriginalFilename", "glassledger.exe" "\0"
             VALUE "ProductName", "GlassLedger" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

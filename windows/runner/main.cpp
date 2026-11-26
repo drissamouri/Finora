@@ -48,8 +48,8 @@ std::wstring InstanceMutexName() {
 
 int ReportInstanceCheckFailure() {
   ::MessageBoxW(nullptr,
-                L"GlassLedger could not check for another running instance.",
-                L"GlassLedger", MB_OK | MB_ICONERROR);
+                L"Finora could not check for another running instance.",
+                L"Finora", MB_OK | MB_ICONERROR);
   return EXIT_FAILURE;
 }
 
@@ -95,7 +95,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1440, 900);
-  if (!window.Create(L"GlassLedger", origin, size)) {
+  if (!window.Create(L"Finora", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

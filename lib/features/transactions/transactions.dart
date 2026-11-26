@@ -7,6 +7,7 @@ import '../../app/glass.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
+import '../../core/recurring_repository.dart';
 import '../../core/repository.dart';
 import '../accounts/accounts.dart';
 
@@ -52,6 +53,15 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     void add() => showEntryEditor(context, ref, snapshot);
     return PageBody(
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton.icon(
+            onPressed: () =>
+                showEditor<void>(context, const TransactionSchedules()),
+            icon: const Icon(Icons.event_repeat),
+            label: const Text('Scheduled transactions'),
+          ),
+        ),
         GlassPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,6 +199,109 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class TransactionSchedules extends ConsumerWidget {
+  const TransactionSchedules({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(recurringProvider);
+    final accounts =
+        ref.watch(ledgerProvider).value?.accounts ?? const <LedgerAccount>[];
+    final now = DateTime.now();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Scheduled transactions',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          state.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) =>
+                const Text('Could not load scheduled transactions.'),
+            data: (data) {
+              final rules = data.rules
+                  .where((rule) => !rule.subscription && rule.goalId == null)
+                  .toList();
+              if (rules.isEmpty) {
+                return const Text(
+                  'Turn on Repeat monthly when you add a transaction.',
+                );
+              }
+              return Column(
+                children: [
+                  for (final rule in rules)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(rule.title),
+                      subtitle: Text(
+                        [
+                          rule.kind.label,
+                          rule.schedule.cadence.label,
+                          if (accounts
+                                  .where(
+                                    (account) => account.id == rule.accountId,
+                                  )
+                                  .firstOrNull
+                              case final account?)
+                            formatMinor(rule.minor, account.currency),
+                          if (!rule.active) 'Paused',
+                        ].join(' · '),
+                      ),
+                      trailing: switch (data.nextManualDue(rule, now)) {
+                        final date? => TextButton(
+                          onPressed: () async {
+                            try {
+                              final schedules = await ref.read(
+                                recurringRepositoryProvider.future,
+                              );
+                              await schedules.post(rule.id, date);
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(userError(error))),
+                                );
+                              }
+                            }
+                          },
+                          child: const Text('Record due'),
+                        ),
+                        null => TextButton(
+                          onPressed: () async {
+                            final schedules = await ref.read(
+                              recurringRepositoryProvider.future,
+                            );
+                            await schedules.setActive(rule.id, !rule.active);
+                            if (!rule.active) await schedules.postDue(now);
+                          },
+                          child: Text(rule.active ? 'Pause' : 'Resume'),
+                        ),
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -336,59 +449,62 @@ void showTransactionDetails(
                 '${split.category} · ${formatMinor(split.minor, source.currency)}',
               ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonal(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    showEntryEditor(parent, ref, snapshot, entry: entry);
-                  },
-                  child: const Text('Edit'),
-                ),
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    showEntryEditor(
-                      parent,
-                      ref,
-                      snapshot,
-                      entry: entry,
-                      duplicate: true,
-                    );
-                  },
-                  child: const Text('Duplicate'),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    if (!await confirmAction(
-                      context,
-                      'Delete transaction?',
-                      'Balances and reports will be recalculated.',
-                      'Delete',
-                    )) {
-                      return;
-                    }
-                    if (!context.mounted) return;
-                    try {
-                      final repository = await ref.read(
-                        repositoryProvider.future,
+            if (entry.goalFunding)
+              const Text('Monthly goal contribution')
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      showEntryEditor(parent, ref, snapshot, entry: entry);
+                    },
+                    child: const Text('Edit'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      showEntryEditor(
+                        parent,
+                        ref,
+                        snapshot,
+                        entry: entry,
+                        duplicate: true,
                       );
-                      await repository.deleteEntry(entry);
-                      if (context.mounted) Navigator.pop(context);
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(userError(error))),
-                        );
+                    },
+                    child: const Text('Duplicate'),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      if (!await confirmAction(
+                        context,
+                        'Delete transaction?',
+                        'Balances and reports will be recalculated.',
+                        'Delete',
+                      )) {
+                        return;
                       }
-                    }
-                  },
-                  child: const Text('Delete'),
-                ),
-              ],
-            ),
+                      if (!context.mounted) return;
+                      try {
+                        final repository = await ref.read(
+                          repositoryProvider.future,
+                        );
+                        await repository.deleteEntry(entry);
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(userError(error))),
+                          );
+                        }
+                      }
+                    },
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -415,6 +531,7 @@ class EntryEditor extends ConsumerStatefulWidget {
 }
 
 class _EntryEditorState extends ConsumerState<EntryEditor> {
+  bool monthly = true;
   late EntryKind kind = widget.entry?.kind ?? widget.initialKind;
   late final active = widget.snapshot.accounts
       .where(
@@ -490,6 +607,9 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final canRepeat =
+        (widget.entry == null || widget.duplicate) &&
+        validScheduledKind(kind, false);
     final options = {
       for (final item in active)
         if (item.id != sourceId &&
@@ -528,6 +648,10 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
               kind = value;
               destinationId = null;
               received.clear();
+              if (!validScheduledKind(value, false) &&
+                  date.isAfter(DateTime.now())) {
+                date = DateTime.now();
+              }
             });
           },
         ),
@@ -628,13 +752,26 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
           ),
         ],
         DateField(
-          label: 'Posting date',
+          label: canRepeat && monthly ? 'First date' : 'Posting date',
           value: date,
-          lastDate: DateTime.now(),
+          lastDate: canRepeat && monthly ? null : DateTime.now(),
           onChanged: (value) {
             if (value != null) setState(() => date = value);
           },
         ),
+        if (canRepeat)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Repeat monthly'),
+            subtitle: const Text(
+              'Finora records due entries when you open the app.',
+            ),
+            value: monthly,
+            onChanged: (value) => setState(() {
+              monthly = value;
+              if (!value && date.isAfter(DateTime.now())) date = DateTime.now();
+            }),
+          ),
         TextField(
           controller: notes,
           minLines: 1,
@@ -645,39 +782,43 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
       onSave: () async {
         final source = sourceId;
         if (source == null) throw ArgumentError('Choose an account.');
-        final repository = await ref.read(repositoryProvider.future);
-        await repository.saveEntry(
-          Entry(
-            id: widget.duplicate ? newId.v4() : widget.entry?.id ?? newId.v4(),
-            accountId: source,
-            destinationId: kind.acceptsDestination ? destinationId : null,
-            destinationMinor: exchange
-                ? parseMinor(received.text, destinationCurrency)
-                : null,
-            kind: kind,
-            minor: parseMinor(amount.text, currency),
-            date: date,
-            title: title.text.trim().isEmpty ? kind.label : title.text,
-            notes: notes.text,
-            category:
-                (kind.affectsSpending || kind == EntryKind.income) &&
-                    (!kind.affectsSpending || splits.isEmpty)
-                ? category
-                : null,
-            splits: kind.affectsSpending
-                ? [
-                    for (final item in splits)
-                      Split(
-                        item.category ??
-                            (throw ArgumentError(
-                              'Choose a category for each split.',
-                            )),
-                        parseMinor(item.amount.text, currency),
-                      ),
-                  ]
-                : const [],
-          ),
+        final entry = Entry(
+          id: widget.duplicate ? newId.v4() : widget.entry?.id ?? newId.v4(),
+          accountId: source,
+          destinationId: kind.acceptsDestination ? destinationId : null,
+          destinationMinor: exchange
+              ? parseMinor(received.text, destinationCurrency)
+              : null,
+          kind: kind,
+          minor: parseMinor(amount.text, currency),
+          date: date,
+          title: title.text.trim().isEmpty ? kind.label : title.text,
+          notes: notes.text,
+          category:
+              (kind.affectsSpending || kind == EntryKind.income) &&
+                  (!kind.affectsSpending || splits.isEmpty)
+              ? category
+              : null,
+          splits: kind.affectsSpending
+              ? [
+                  for (final item in splits)
+                    Split(
+                      item.category ??
+                          (throw ArgumentError(
+                            'Choose a category for each split.',
+                          )),
+                      parseMinor(item.amount.text, currency),
+                    ),
+                ]
+              : const [],
         );
+        if (canRepeat && monthly) {
+          final schedules = await ref.read(recurringRepositoryProvider.future);
+          await schedules.saveMonthly(entry);
+        } else {
+          final repository = await ref.read(repositoryProvider.future);
+          await repository.saveEntry(entry);
+        }
       },
     );
   }

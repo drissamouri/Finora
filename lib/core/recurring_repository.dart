@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart';
 
 import 'database.dart';
@@ -17,30 +20,52 @@ class ScheduledRule {
     this.category,
     this.subscription = false,
     this.active = true,
+    this.autoPost = false,
+    this.destinationId,
+    this.destinationMinor,
+    this.notes = '',
+    this.splits = const [],
+    this.goalId,
   });
-  final String id, title, accountId;
-  final String? category;
+  final String id, title, accountId, notes;
+  final String? category, destinationId, goalId;
   final EntryKind kind;
   final int minor;
+  final int? destinationMinor;
+  final List<Split> splits;
   final Schedule schedule;
-  final bool subscription, active;
+  final bool subscription, active, autoPost;
 
-  factory ScheduledRule.fromRow(RecurringRuleRow row) => ScheduledRule(
-    row.id,
-    row.title,
-    row.accountId,
-    EntryKind.values.byName(row.kind),
-    row.minor,
-    Schedule(
-      DateTime.parse(row.startOn),
-      Cadence.values.byName(row.cadence),
-      interval: row.interval,
-      until: row.untilOn == null ? null : DateTime.parse(row.untilOn!),
-    ),
-    category: row.category,
-    subscription: row.subscription,
-    active: row.active,
-  );
+  factory ScheduledRule.fromRow(RecurringRuleRow row) {
+    final details = row.details == null
+        ? const <String, dynamic>{}
+        : jsonDecode(row.details!) as Map<String, dynamic>;
+    return ScheduledRule(
+      row.id,
+      row.title,
+      row.accountId,
+      EntryKind.values.byName(row.kind),
+      row.minor,
+      Schedule(
+        DateTime.parse(row.startOn),
+        Cadence.values.byName(row.cadence),
+        interval: row.interval,
+        until: row.untilOn == null ? null : DateTime.parse(row.untilOn!),
+      ),
+      category: row.category,
+      subscription: row.subscription,
+      active: row.active,
+      autoPost: row.autoPost == true,
+      destinationId: row.destinationId,
+      destinationMinor: row.destinationMinor,
+      goalId: row.goalId,
+      notes: details['notes'] as String? ?? '',
+      splits: [
+        for (final split in details['splits'] as List<dynamic>? ?? const [])
+          Split(split['category'] as String, split['minor'] as int),
+      ],
+    );
+  }
 
   RecurringRuleRow toRow() => RecurringRuleRow(
     id: id,
@@ -55,6 +80,19 @@ class ScheduledRule {
     interval: schedule.interval,
     subscription: subscription,
     active: active,
+    autoPost: autoPost,
+    destinationId: destinationId,
+    destinationMinor: destinationMinor,
+    goalId: goalId,
+    details: notes.isEmpty && splits.isEmpty
+        ? null
+        : jsonEncode({
+            'notes': notes,
+            'splits': [
+              for (final split in splits)
+                {'category': split.category, 'minor': split.minor},
+            ],
+          }),
   );
 }
 
@@ -64,6 +102,14 @@ class RecurringState {
   final Set<(String, String)> posted;
   bool isPosted(ScheduledRule rule, DateTime date) =>
       posted.contains((rule.id, dateKey(date)));
+
+  DateTime? nextManualDue(ScheduledRule rule, DateTime through) =>
+      rule.active && !rule.autoPost
+      ? rule.schedule
+            .between(rule.schedule.start, through)
+            .where((date) => !isPosted(rule, date))
+            .firstOrNull
+      : null;
 }
 
 class RecurringRepository {
@@ -96,15 +142,36 @@ class RecurringRepository {
     if (rule.minor <= 0 || rule.minor > maxMinor) {
       throw ArgumentError('Enter a positive amount.');
     }
-    if (rule.kind != EntryKind.expense && rule.kind != EntryKind.income ||
-        rule.subscription && rule.kind != EntryKind.expense) {
-      throw ArgumentError('A subscription must be an expense.');
+    if (!validScheduledKind(rule.kind, rule.subscription) ||
+        (rule.kind.requiresDestination != (rule.destinationId != null))) {
+      throw ArgumentError('Choose a valid scheduled transaction.');
     }
     final account = await (_db.select(
       _db.accounts,
     )..where((row) => row.id.equals(rule.accountId))).getSingleOrNull();
     if (account == null || account.archived) {
       throw ArgumentError('Choose an active account.');
+    }
+    final destinationId = rule.destinationId;
+    final destination = destinationId == null
+        ? null
+        : await (_db.select(
+            _db.accounts,
+          )..where((row) => row.id.equals(destinationId))).getSingleOrNull();
+    if ((destinationId != null &&
+            (destination == null ||
+                destination.archived ||
+                destination.id == account.id)) ||
+        !validDestinationMinor(
+          rule.kind,
+          account.currency,
+          destination?.currency,
+          rule.destinationMinor,
+        ) ||
+        !validScheduledSplits(rule)) {
+      throw ArgumentError(
+        'Check the destination, received amount, and category splits.',
+      );
     }
     if (rule.category != null) {
       await _db
@@ -117,10 +184,126 @@ class RecurringRepository {
     await _db.into(_db.recurringRules).insertOnConflictUpdate(rule.toRow());
   });
 
-  Future<void> setActive(String id, bool active) async {
+  Future<void> saveMonthly(Entry template) => _db.transaction(() async {
+    final rule = ScheduledRule(
+      newId.v4(),
+      template.title,
+      template.accountId,
+      template.kind,
+      template.minor,
+      Schedule(template.date, Cadence.monthly),
+      category: template.category,
+      autoPost: true,
+      destinationId: template.destinationId,
+      destinationMinor: template.destinationMinor,
+      notes: template.notes,
+      splits: template.splits,
+    );
+    await save(rule);
+    if (!dayOnly(template.date).isAfter(dayOnly(DateTime.now()))) {
+      await ledger.saveEntry(template);
+      await _writeOccurrence(rule.id, template.date, template.id);
+      await postDue(DateTime.now());
+    }
+  });
+
+  Future<String> saveFundedGoal({
+    required String name,
+    required String sourceId,
+    required int target,
+    required int monthly,
+    required DateTime start,
+    DateTime? due,
+  }) => _db.transaction(() async {
+    final source = await (_db.select(
+      _db.accounts,
+    )..where((row) => row.id.equals(sourceId))).getSingleOrNull();
+    if (source == null ||
+        source.archived ||
+        !AccountKind.values.byName(source.kind).isCash) {
+      throw ArgumentError('Choose an active cash or savings account.');
+    }
+    if (monthly <= 0 || !validMinor(monthly)) {
+      throw ArgumentError('Enter a positive monthly contribution.');
+    }
+    final goalId = await ledger.addGoal(name, source.currency, target, due);
+    final savings = await ledger.addAccount(
+      name,
+      source.currency,
+      AccountKind.savings,
+      0,
+      notes: 'Goal savings',
+    );
+    await save(
+      ScheduledRule(
+        newId.v4(),
+        name,
+        source.id,
+        EntryKind.transfer,
+        monthly,
+        Schedule(start, Cadence.monthly),
+        autoPost: true,
+        destinationId: savings,
+        goalId: goalId,
+      ),
+    );
+    if (!dayOnly(start).isAfter(dayOnly(DateTime.now()))) {
+      await postDue(DateTime.now());
+    }
+    return goalId;
+  });
+
+  Future<void> setActive(String id, bool active) => _db.transaction(() async {
+    final current = await (_db.select(
+      _db.recurringRules,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (current != null &&
+        !current.active &&
+        active &&
+        current.autoPost == true) {
+      final rule = ScheduledRule.fromRow(current);
+      final now = DateTime.now();
+      for (final date in rule.schedule.between(
+        rule.schedule.start,
+        DateTime(now.year, now.month, now.day - 1),
+      )) {
+        await _writeOccurrence(id, date, null, ignoreExisting: true);
+      }
+    }
     await (_db.update(_db.recurringRules)..where((row) => row.id.equals(id)))
         .write(RecurringRulesCompanion(active: Value(active)));
-  }
+  });
+
+  Future<void> postDue(DateTime through) => _db.transaction(() async {
+    final enabled = (await _db.select(_db.accounts).get())
+        .where((account) => !account.archived)
+        .map((account) => account.id)
+        .toSet();
+    final completed = {
+      for (final row in await _db.select(_db.recurringOccurrences).get())
+        (row.ruleId, row.postedOn),
+    };
+    final rules = await (_db.select(
+      _db.recurringRules,
+    )..where((row) => row.active & row.autoPost.equals(true))).get();
+    final due = <(ScheduledRule, DateTime)>[];
+    for (final row in rules) {
+      if (!enabled.contains(row.accountId) ||
+          (row.destinationId != null && !enabled.contains(row.destinationId))) {
+        continue;
+      }
+      final rule = ScheduledRule.fromRow(row);
+      for (final date in rule.schedule.between(rule.schedule.start, through)) {
+        if (!completed.contains((rule.id, dateKey(date)))) {
+          due.add((rule, date));
+        }
+      }
+    }
+    due.sort(compareScheduledOccurrences);
+    for (final (rule, date) in due) {
+      await post(rule.id, date);
+    }
+  });
 
   Future<bool> post(String id, DateTime date) => _db.transaction(() async {
     final dateText = dateKey(date);
@@ -143,21 +326,96 @@ class RecurringRepository {
         'Only scheduled occurrences due today or earlier can be recorded.',
       );
     }
+    var minor = rule.minor;
+    final goalId = rule.goalId;
+    if (goalId != null) {
+      final snapshot = await ledger.read();
+      final goal = snapshot.goals.firstWhere((goal) => goal.id == goalId);
+      minor = math.min(minor, goal.remaining);
+      if (minor <= 0) {
+        await _writeOccurrence(id, date, null);
+        return false;
+      }
+      final source = snapshot.accounts.firstWhere(
+        (account) => account.id == rule.accountId,
+      );
+      final today = accountBalances([source], snapshot.entries, DateTime.now());
+      final historical = accountBalances([source], snapshot.entries, date);
+      final required = BigInt.from(minor);
+      if (today[source.id]! < required || historical[source.id]! < required) {
+        await _writeOccurrence(id, date, null);
+        return false;
+      }
+    }
     final entry = Entry(
       id: newId.v4(),
       accountId: rule.accountId,
       kind: rule.kind,
-      minor: rule.minor,
+      minor: minor,
       date: date,
       title: rule.title,
       category: rule.category,
+      destinationId: rule.destinationId,
+      destinationMinor: rule.destinationMinor,
+      notes: rule.notes,
+      splits: rule.splits,
     );
     await ledger.saveEntry(entry);
+    if (goalId != null) await ledger.contribute(goalId, minor, date);
+    await _writeOccurrence(id, date, entry.id);
+    return true;
+  });
+
+  Future<void> _writeOccurrence(
+    String id,
+    DateTime date,
+    String? entryId, {
+    bool ignoreExisting = false,
+  }) async {
     await _db
         .into(_db.recurringOccurrences)
         .insert(
-          OccurrenceRow(ruleId: id, postedOn: dateText, entryId: entry.id),
+          OccurrenceRow(ruleId: id, postedOn: dateKey(date), entryId: entryId),
+          mode: ignoreExisting ? InsertMode.insertOrIgnore : InsertMode.insert,
         );
-    return true;
-  });
+  }
+}
+
+bool validScheduledKind(EntryKind kind, bool subscription) => subscription
+    ? kind == EntryKind.expense
+    : kind == EntryKind.income ||
+          kind == EntryKind.expense ||
+          kind == EntryKind.transfer;
+
+bool validScheduledSplits(ScheduledRule rule) =>
+    rule.splits.isEmpty ||
+    (rule.kind == EntryKind.expense &&
+        rule.category == null &&
+        rule.splits.every(
+          (split) =>
+              split.minor > 0 &&
+              validMinor(split.minor) &&
+              split.category.trim().isNotEmpty &&
+              split.category.trim().length <= 120 &&
+              split.category.trim() != overallCategory,
+        ) &&
+        rule.splits.fold(
+              BigInt.zero,
+              (total, split) => total + BigInt.from(split.minor),
+            ) ==
+            BigInt.from(rule.minor));
+
+int compareScheduledOccurrences(
+  (ScheduledRule, DateTime) a,
+  (ScheduledRule, DateTime) b,
+) {
+  final date = a.$2.compareTo(b.$2);
+  if (date != 0) return date;
+  int priority(ScheduledRule rule) => rule.kind == EntryKind.income
+      ? 0
+      : rule.goalId == null
+      ? 1
+      : 2;
+  final order = priority(a.$1).compareTo(priority(b.$1));
+  return order == 0 ? a.$1.id.compareTo(b.$1.id) : order;
 }
