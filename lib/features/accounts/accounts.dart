@@ -293,6 +293,38 @@ void showAccountDetails(BuildContext context, String accountId) {
                     },
                     child: Text(account.archived ? 'Restore' : 'Archive'),
                   ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: () async {
+                      final confirmed = await confirmAction(
+                        context,
+                        'Delete ${account.name}?',
+                        'This permanently deletes the account, its transactions, and its schedules. Shared transfers are removed from both accounts. Linked goals switch to manual funding.',
+                        'Delete account',
+                        destructive: true,
+                      );
+                      if (!confirmed || !context.mounted) return;
+                      try {
+                        final repository = await ref.read(
+                          repositoryProvider.future,
+                        );
+                        await repository.deleteAccount(account.id);
+                        if (context.mounted &&
+                            ModalRoute.of(context)?.isCurrent == true) {
+                          Navigator.pop(context);
+                        }
+                      } catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(userError(error))),
+                          );
+                        }
+                      }
+                    },
+                    child: const Text('Delete account'),
+                  ),
                 ],
               ),
               if (history.isNotEmpty) ...[

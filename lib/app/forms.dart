@@ -10,9 +10,16 @@ Future<T?> showEditor<T>(BuildContext context, Widget editor) {
     return showDialog<T>(
       context: context,
       builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 510),
-          child: editor,
+          child: GlassPanel(
+            frame: true,
+            blur: true,
+            padding: EdgeInsets.zero,
+            child: editor,
+          ),
         ),
       ),
     );
@@ -21,10 +28,21 @@ Future<T?> showEditor<T>(BuildContext context, Widget editor) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     builder: (context) => AnimatedPadding(
       duration: motion(context, 150),
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(top: false, child: editor),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        child: GlassPanel(
+          frame: true,
+          blur: true,
+          padding: EdgeInsets.zero,
+          child: editor,
+        ),
+      ),
     ),
   );
 }

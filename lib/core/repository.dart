@@ -359,6 +359,60 @@ class LedgerRepository {
     if (affected != 1) throw ArgumentError('The account is unavailable.');
   }
 
+  Future<void> deleteAccount(String id) => db.transaction(() async {
+    final rules =
+        await (db.select(db.recurringRules)..where(
+              (row) => row.accountId.equals(id) | row.destinationId.equals(id),
+            ))
+            .get();
+    final linkedGoals = {
+      for (final rule in rules)
+        if (rule.goalId != null) rule.goalId!: rule.destinationId,
+    };
+    final removedEntries = db.selectOnly(db.entries)
+      ..addColumns([db.entries.id])
+      ..where(
+        db.entries.accountId.equals(id) | db.entries.destinationId.equals(id),
+      );
+    await (db.delete(db.auditEntries)..where(
+          (row) =>
+              row.entityId.equals(id) | row.entityId.isInQuery(removedEntries),
+        ))
+        .go();
+    if (rules.isNotEmpty) {
+      await (db.delete(
+        db.recurringRules,
+      )..where((row) => row.id.isIn(rules.map((rule) => rule.id)))).go();
+    }
+    await (db.delete(db.entries)..where(
+          (row) => row.accountId.equals(id) | row.destinationId.equals(id),
+        ))
+        .go();
+    await (db.delete(db.accounts)..where((row) => row.id.equals(id))).go();
+    await (db.delete(
+          db.preferences,
+        )..where((row) => row.key.equals('lastAccount') & row.value.equals(id)))
+        .go();
+    if (linkedGoals.isNotEmpty) {
+      final today = DateTime.now();
+      final ledger = await _read();
+      final balances = accountBalances(ledger.accounts, ledger.entries, today);
+      await (db.delete(
+        db.goalContributions,
+      )..where((row) => row.goalId.isIn(linkedGoals.keys))).go();
+      for (final goal in linkedGoals.entries) {
+        final balance = balances[goal.value] ?? BigInt.zero;
+        if (balance > BigInt.zero) {
+          await contribute(
+            goal.key,
+            balance > BigInt.from(maxMinor) ? maxMinor : balance.toInt(),
+            today,
+          );
+        }
+      }
+    }
+  });
+
   Future<void> addCategory(String name) async {
     final clean = _name(name);
     final names = [
@@ -620,6 +674,13 @@ class LedgerRepository {
         );
     return id;
   }
+
+  Future<void> deleteGoal(String id) => db.transaction(() async {
+    await (db.delete(
+      db.recurringRules,
+    )..where((row) => row.goalId.equals(id))).go();
+    await (db.delete(db.goals)..where((row) => row.id.equals(id))).go();
+  });
 
   Future<void> contribute(String id, int amount, DateTime date) =>
       db.transaction(() async {

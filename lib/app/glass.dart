@@ -7,8 +7,15 @@ class Brand {
     'APP_NAME',
     defaultValue: 'Finora',
   );
-  static const accent = Color(0xFFB4ADFF);
+  static const accent = Color(0xFF9B8AFF);
   static const mark = Icons.layers_rounded;
+  static const font = 'Manrope';
+}
+
+class GlassShape {
+  static const control = 14.0;
+  static const card = 23.0;
+  static const frame = 32.0;
 }
 
 ThemeData ledgerTheme(
@@ -17,71 +24,183 @@ ThemeData ledgerTheme(
   bool highContrast = false,
 }) {
   final dark = brightness == Brightness.dark;
+  final originalAccent = accent == Brand.accent;
   final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
       .copyWith(
         primary: dark
-            ? accent
-            : Color.alphaBlend(const Color(0x770F1045), accent),
-        surface: dark ? const Color(0xFF171C32) : const Color(0xFFF8F8FF),
-        onSurface: dark ? const Color(0xFFF5F7FF) : const Color(0xFF172039),
+            ? (originalAccent ? const Color(0xFFCEC4FF) : accent)
+            : (originalAccent
+                  ? const Color(0xFF5543C9)
+                  : Color.alphaBlend(const Color(0x990C1534), accent)),
+        onPrimary: dark ? const Color(0xFF19112B) : Colors.white,
+        secondary: dark ? const Color(0xFFFFAA90) : const Color(0xFF8D4678),
+        surface: dark ? const Color(0xFF222227) : const Color(0xFFF8F6FF),
+        onSurface: dark ? const Color(0xFFF5F2FA) : const Color(0xFF201C35),
         onSurfaceVariant: dark
-            ? Color(highContrast ? 0xFFE1E5F7 : 0xFFAEB8D3)
-            : Color(highContrast ? 0xFF283052 : 0xFF4F5D79),
-        outline: dark ? const Color(0xFF7F88AB) : const Color(0xFF687897),
+            ? Color(highContrast ? 0xFFECE8F2 : 0xFFADA9B7)
+            : Color(highContrast ? 0xFF29243D : 0xFF5E5773),
+        outline: dark ? const Color(0xFF77737E) : const Color(0xFF8B81A8),
+        error: dark ? const Color(0xFFFFADAD) : const Color(0xFFA02849),
+        onError: dark ? const Color(0xFF370815) : Colors.white,
       );
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     brightness: brightness,
+    fontFamily: Brand.font,
+    splashFactory: InkRipple.splashFactory,
   );
+  TextStyle weight(
+    TextStyle? style,
+    FontWeight fontWeight, {
+    double? spacing,
+  }) => (style ?? const TextStyle()).copyWith(
+    fontWeight: fontWeight,
+    fontVariations: [FontVariation('wght', fontWeight.value.toDouble())],
+    letterSpacing: spacing,
+    color: scheme.onSurface,
+  );
+  final border = BorderRadius.circular(GlassShape.control);
+  final shape = RoundedRectangleBorder(borderRadius: border);
+  final fill = dark
+      ? const Color(0xFF323036)
+      : Colors.white.withValues(alpha: highContrast ? 1 : .54);
   return base.copyWith(
     scaffoldBackgroundColor: dark
-        ? const Color(0xFF0B1020)
-        : const Color(0xFFF0F2FA),
+        ? const Color(0xFF151517)
+        : const Color(0xFFE8E5F7),
+    canvasColor: scheme.surface,
+    dividerColor: scheme.outline.withValues(alpha: highContrast ? .65 : .21),
     textTheme: base.textTheme.copyWith(
-      displaySmall: TextStyle(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1.8,
-        color: scheme.onSurface,
+      displaySmall: weight(
+        base.textTheme.displaySmall,
+        FontWeight.w800,
+        spacing: -1.8,
       ),
-      headlineLarge: TextStyle(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1.2,
-        color: scheme.onSurface,
+      headlineLarge: weight(
+        base.textTheme.headlineLarge,
+        FontWeight.w800,
+        spacing: -1.3,
       ),
-      titleLarge: TextStyle(
-        fontWeight: FontWeight.w600,
-        letterSpacing: -.4,
-        color: scheme.onSurface,
+      headlineSmall: weight(
+        base.textTheme.headlineSmall,
+        FontWeight.w800,
+        spacing: -.8,
       ),
-      titleMedium: TextStyle(
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurface,
+      titleLarge: weight(
+        base.textTheme.titleLarge,
+        FontWeight.w700,
+        spacing: -.38,
+      ),
+      titleMedium: weight(
+        base.textTheme.titleMedium,
+        FontWeight.w700,
+        spacing: -.12,
+      ),
+      titleSmall: weight(base.textTheme.titleSmall, FontWeight.w700),
+      labelLarge: weight(
+        base.textTheme.labelLarge,
+        FontWeight.w700,
+        spacing: .1,
+      ),
+      labelSmall: weight(
+        base.textTheme.labelSmall,
+        FontWeight.w700,
+        spacing: .3,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: scheme.surface.withValues(alpha: .7),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: scheme.outline.withValues(alpha: .4)),
+      fillColor: fill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: border,
+        borderSide: BorderSide(color: scheme.outline),
       ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: border,
+        borderSide: BorderSide(
+          color: scheme.outline.withValues(alpha: highContrast ? .7 : .27),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: border,
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+      ),
+      floatingLabelStyle: TextStyle(color: scheme.primary),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
+        shape: shape,
+        minimumSize: const Size(44, 44),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: shape,
+        side: BorderSide(color: scheme.outline.withValues(alpha: .55)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        minimumSize: const Size(44, 44),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        shape: shape,
+        minimumSize: const Size(44, 44),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        shape: shape,
+        minimumSize: const Size(44, 44),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: border),
+      iconColor: scheme.onSurfaceVariant,
+      minTileHeight: 48,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: scheme.primary.withValues(alpha: dark ? .22 : .13),
+      indicatorShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 21,
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(GlassShape.card),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outline.withValues(alpha: .24),
+      thickness: 1,
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: scheme.inverseSurface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
       ),
       textStyle: TextStyle(color: scheme.onInverseSurface),
     ),
@@ -121,35 +240,117 @@ Color negative(BuildContext context) =>
 class LedgerBackdrop extends StatelessWidget {
   const LedgerBackdrop({super.key, required this.child});
   final Widget child;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        gradient: GlassEffects.of(context)?.opaque == true
-            ? null
-            : RadialGradient(
-                center: const Alignment(.74, -.88),
-                radius: 1.10,
-                colors: dark
-                    ? const [
-                        Color(0xFF242747),
-                        Color(0xFF12182D),
-                        Color(0xFF0B1020),
-                      ]
-                    : const [
-                        Color(0xFFE3DFFF),
-                        Color(0xFFF1F1FC),
-                        Color(0xFFEDF1FA),
-                      ],
-                stops: const [0, .57, 1],
+    if (GlassEffects.of(context)?.opaque == true) {
+      return ColoredBox(color: theme.scaffoldBackgroundColor, child: child);
+    }
+    return LayoutBuilder(
+      builder: (context, size) => Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _Atmosphere(
+                dark: theme.brightness == Brightness.dark,
+                mobile: size.maxWidth < 700,
               ),
+            ),
+          ),
+          child,
+        ],
       ),
-      child: child,
     );
   }
+}
+
+class _Atmosphere extends CustomPainter {
+  const _Atmosphere({required this.dark, required this.mobile});
+  final bool dark, mobile;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final colors = dark
+        ? mobile
+              ? const [Color(0xFF34297B), Color(0xFF242044), Color(0xFF171627)]
+              : const [Color(0xFF38363A), Color(0xFF121215), Color(0xFF28272B)]
+        : mobile
+        ? const [Color(0xFFC4BCFF), Color(0xFF9895E9), Color(0xFF6352CC)]
+        : const [Color(0xFFD2CCF4), Color(0xFFF3EAF3), Color(0xFFE7EAF9)];
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ).createShader(bounds),
+    );
+
+    final width = size.width;
+    final height = size.height;
+    final long = size.longestSide;
+    void glow(double x, double y, double radius, Color hue) {
+      final center = Offset(width * x, height * y);
+      final glowBounds = Rect.fromCircle(center: center, radius: radius);
+      canvas.drawRect(
+        glowBounds,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [hue, hue.withValues(alpha: 0)],
+            stops: const [.08, 1],
+          ).createShader(glowBounds),
+      );
+    }
+
+    glow(
+      .16,
+      .02,
+      long * .49,
+      dark ? const Color(0x417F6AA2) : const Color(0xA39880EC),
+    );
+    glow(
+      .97,
+      .09,
+      long * .39,
+      dark ? const Color(0x268C7672) : const Color(0xA5FFE4E9),
+    );
+    glow(
+      .51,
+      .95,
+      long * .42,
+      dark ? const Color(0x2B060509) : const Color(0x9CFDF9FF),
+    );
+    if (mobile) {
+      for (final (x, y, diameter, tint) in [
+        (.89, .18, .33, const Color(0xA2E3DAFF)),
+        (.02, .58, .49, const Color(0x90634BC3)),
+        (.97, .76, .38, const Color(0x805E49BD)),
+      ]) {
+        final orb = Rect.fromCircle(
+          center: Offset(width * x, height * y),
+          radius: width * diameter / 2,
+        );
+        canvas.drawCircle(
+          orb.center,
+          orb.width / 2,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [tint, tint.withValues(alpha: .07)],
+            ).createShader(orb),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Atmosphere oldDelegate) =>
+      oldDelegate.dark != dark || oldDelegate.mobile != mobile;
 }
 
 class GlassPanel extends StatelessWidget {
@@ -159,45 +360,60 @@ class GlassPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.blur = false,
     this.emphasis = false,
+    this.frame = false,
   });
   final Widget child;
   final EdgeInsets padding;
-  final bool blur, emphasis;
+  final bool blur, emphasis, frame;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    final plain = GlassEffects.of(context)?.opaque == true;
-    final radius = BorderRadius.circular(23);
-    final surface = emphasis
-        ? Color.alphaBlend(
-            scheme.primary.withValues(alpha: .12),
-            scheme.surface,
-          )
+    final opaque = GlassEffects.of(context)?.opaque == true;
+    final radius = BorderRadius.circular(
+      frame ? GlassShape.frame : GlassShape.card,
+    );
+    final surface = frame
+        ? (dark ? const Color(0xFF18171B) : const Color(0xFFF5F0FD))
         : scheme.surface;
+    final compact = MediaQuery.sizeOf(context).width < 700;
+    final opacity = frame ? (dark ? .73 : .54) : (dark ? .76 : .70);
+    final tint = surface.withValues(
+      alpha: compact && !dark && !frame ? .62 : opacity,
+    );
     final content = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        color: surface.withValues(alpha: plain ? 1 : .77),
-        gradient: plain
+        color: opaque ? surface : null,
+        gradient: opaque
             ? null
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
+                stops: const [0, .48, 1],
                 colors: [
-                  scheme.primary.withValues(alpha: emphasis ? .13 : .065),
-                  Colors.transparent,
+                  Color.alphaBlend(
+                    Colors.white.withValues(
+                      alpha: dark
+                          ? (emphasis ? .14 : .09)
+                          : (emphasis ? .45 : .32),
+                    ),
+                    tint,
+                  ),
+                  tint,
+                  Color.alphaBlend(
+                    scheme.primary.withValues(alpha: dark ? .02 : .042),
+                    tint,
+                  ),
                 ],
               ),
         border: Border.all(
-          color: scheme.outline.withValues(
-            alpha: plain
-                ? .8
-                : emphasis
-                ? .46
-                : .22,
-          ),
+          color: opaque
+              ? scheme.outline.withValues(alpha: .83)
+              : Colors.white.withValues(
+                  alpha: dark ? (frame ? .18 : .13) : (frame ? .85 : .68),
+                ),
         ),
       ),
       child: Material(
@@ -210,19 +426,22 @@ class GlassPanel extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: [
-          if (!plain)
+          if (!opaque)
             BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? .16 : .05),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              color: (dark ? Colors.black : const Color(0xFF51446E)).withValues(
+                alpha: frame ? (dark ? .36 : .16) : (dark ? .17 : .075),
+              ),
+              blurRadius: frame ? 43 : 25,
+              spreadRadius: frame ? -7 : -5,
+              offset: Offset(0, frame ? 13 : 7),
             ),
         ],
       ),
-      child: blur && !plain
+      child: blur && !opaque
           ? ClipRRect(
               borderRadius: radius,
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                 child: content,
               ),
             )
@@ -313,8 +532,9 @@ Future<bool> confirmAction(
   BuildContext context,
   String title,
   String detail,
-  String action,
-) async =>
+  String action, {
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -326,6 +546,12 @@ Future<bool> confirmAction(
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(dialog).colorScheme.error,
+                    foregroundColor: Theme.of(dialog).colorScheme.onError,
+                  )
+                : null,
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(action),
           ),

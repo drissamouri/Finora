@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/glass.dart';
 import '../../app/state.dart';
@@ -11,7 +12,9 @@ import '../../core/currency_reporting.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
+import '../../core/savings_projection.dart';
 import '../accounts/accounts.dart';
+import '../transactions/transactions.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -24,76 +27,547 @@ class DashboardPage extends ConsumerWidget {
     }
     final now = DateTime.now();
     final report = snapshot.currencyReport(now);
+    final schedules = ref.watch(recurringProvider).value;
+    final remaining = schedules == null
+        ? null
+        : projectMonthUnspent(snapshot, schedules, now);
     final theme = Theme.of(context);
-    String amount(int? value) =>
-        value == null ? '—' : formatMinor(value, snapshot.currency);
+    final balance = _BalanceCard(snapshot: snapshot, report: report);
+    final outlook = _MonthOutlook(
+      currency: snapshot.currency,
+      remaining: remaining,
+      waitingForSchedules: schedules == null,
+    );
 
     return LayoutBuilder(
-      builder: (context, size) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: (size.maxWidth - 32).clamp(120.0, 580.0),
-              child: GlassPanel(
-                emphasis: true,
-                padding: const EdgeInsets.all(24),
-                child: Column(
+      builder: (context, size) {
+        final desktop = size.maxWidth >= 675;
+        final showActivity = size.maxWidth >= 1010;
+        final spending = SpendingCard(
+          currency: snapshot.currency,
+          categories: report.activity?.byCategory ?? const {},
+          issue: report.activityIssue,
+          compact: !desktop,
+        );
+        final history = _IncomeHistoryCard(
+          snapshot: snapshot,
+          today: now,
+          compact: !desktop,
+        );
+        final Widget panels;
+        if (desktop) {
+          final overview = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 6, child: balance),
+                    const SizedBox(width: 14),
+                    Expanded(flex: 4, child: outlook),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 6, child: history),
+                    const SizedBox(width: 14),
+                    Expanded(flex: 4, child: spending),
+                  ],
+                ),
+              ),
+            ],
+          );
+          panels = showActivity
+              ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 8, child: overview),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 3, child: _ActivityCard(snapshot: snapshot)),
+                  ],
+                )
+              : overview;
+        } else {
+          panels = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              balance,
+              const SizedBox(height: 11),
+              outlook,
+              const SizedBox(height: 11),
+              spending,
+              if (size.maxHeight > 620) ...[
+                const SizedBox(height: 11),
+                history,
+              ],
+            ],
+          );
+        }
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            desktop ? 20 : 15,
+            2,
+            desktop ? 20 : 15,
+            desktop ? 20 : 5,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: FittedBox(
+              alignment: Alignment.topCenter,
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: (size.maxWidth - (desktop ? 40 : 30)).clamp(
+                  280.0,
+                  1320.0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Net worth', style: theme.textTheme.titleMedium),
-                    Text(
-                      amount(report.balances?.netWorth),
-                      style: theme.textTheme.displaySmall,
-                    ),
-                    if (report.balanceIssue case final issue?)
-                      Text(issue, style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 24),
-                    Text(
-                      DateFormat.yMMMM().format(now),
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final (label, value) in [
-                          ('Income', report.activity?.income),
-                          ('Expenses', report.activity?.expenses),
-                        ])
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(label),
-                                Text(
-                                  amount(value),
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (report.activityIssue case final issue?)
-                      Text(issue, style: theme.textTheme.bodySmall),
-                    if (snapshot.accounts.isEmpty) ...[
-                      const SizedBox(height: 18),
-                      FilledButton.tonalIcon(
-                        onPressed: () =>
-                            showAccountEditor(context, snapshot.currency),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add an account'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(3, 3, 0, 12),
+                      child: Text(
+                        DateFormat.yMMMM().format(now),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ],
+                    ),
+                    panels,
                   ],
                 ),
               ),
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.snapshot, required this.report});
+  final LedgerSnapshot snapshot;
+  final CurrencyReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final opaque = GlassEffects.of(context)?.opaque == true;
+    final curve = BorderRadius.circular(GlassShape.card);
+    final primary = dark ? const Color(0xFFF8F4FF) : Colors.white;
+    final secondary = primary.withValues(alpha: .83);
+    String amount(int? value) =>
+        value == null ? '—' : formatMinor(value, snapshot.currency);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: curve,
+        boxShadow: [
+          if (!opaque)
+            BoxShadow(
+              color: (dark ? Colors.black : const Color(0xFF5442AF)).withValues(
+                alpha: dark ? .29 : .26,
+              ),
+              blurRadius: 30,
+              spreadRadius: -4,
+              offset: const Offset(0, 10),
+            ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: curve,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: curve,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: dark ? .19 : .48),
+            ),
+            color: dark ? const Color(0xFF28252E) : const Color(0xFF5540CE),
+            gradient: opaque
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: dark
+                        ? const [
+                            Color(0xFF3D3745),
+                            Color(0xFF28262D),
+                            Color(0xFF211F27),
+                          ]
+                        : const [
+                            Color(0xFF4B35CA),
+                            Color(0xFF6550E1),
+                            Color(0xFF7962EA),
+                          ],
+                  ),
+          ),
+          child: Stack(
+            children: [
+              if (!opaque)
+                Positioned(
+                  right: -44,
+                  top: -90,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 225,
+                      height: 225,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .14),
+                        ),
+                        gradient: RadialGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: .16),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 15, 18, 15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.account_balance_wallet_outlined,
+                          size: 16,
+                          color: secondary,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          'Net worth',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        amount(report.balances?.netWorth),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          color: primary,
+                        ),
+                      ),
+                    ),
+                    if (report.balanceIssue case final issue?)
+                      Text(
+                        issue,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: secondary,
+                        ),
+                      ),
+                    if (snapshot.accounts.isEmpty)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: primary),
+                        onPressed: () =>
+                            showAccountEditor(context, snapshot.currency),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Add an account'),
+                      )
+                    else ...[
+                      const SizedBox(height: 13),
+                      Divider(height: 1, color: primary.withValues(alpha: .25)),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          for (final (label, minor) in [
+                            ('Income', report.activity?.income),
+                            ('Expenses', report.activity?.expenses),
+                          ])
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    label,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: secondary,
+                                    ),
+                                  ),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      amount(minor),
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(color: primary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _MonthOutlook extends StatelessWidget {
+  const _MonthOutlook({
+    required this.currency,
+    required this.remaining,
+    required this.waitingForSchedules,
+  });
+  final String currency;
+  final int? remaining;
+  final bool waitingForSchedules;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = remaining != null && remaining! < 0
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
+    return GlassPanel(
+      emphasis: true,
+      padding: const EdgeInsets.fromLTRB(17, 14, 17, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .11),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(Icons.savings_outlined, size: 16, color: color),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Left this month',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            remaining == null ? '—' : formatMinor(remaining!, currency),
+            style: theme.textTheme.headlineSmall?.copyWith(color: color),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            remaining == null && !waitingForSchedules
+                ? 'Some amounts could not be converted.'
+                : 'Projected after spending and goal funding',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IncomeHistoryCard extends StatelessWidget {
+  const _IncomeHistoryCard({
+    required this.snapshot,
+    required this.today,
+    required this.compact,
+  });
+  final LedgerSnapshot snapshot;
+  final DateTime today;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final months = [
+      for (var offset = -3; offset <= 0; offset++)
+        DateTime(today.year, today.month + offset),
+    ];
+    final data = months
+        .map(
+          (date) => currencyActivity(
+            snapshot.accounts,
+            snapshot.entries,
+            currency: snapshot.currency,
+            rates: snapshot.rates,
+            start: date,
+            through: date.month == today.month && date.year == today.year
+                ? today
+                : DateTime(date.year, date.month + 1, 0),
+          ),
+        )
+        .toList();
+    final scheme = Theme.of(context).colorScheme;
+    final gain = scheme.primary;
+    final spend = scheme.secondary;
+    final complete = data.every((row) => row.$1 != null);
+    final values = complete
+        ? data.map((row) => row.$1!).toList()
+        : const <CurrencyActivity>[];
+    final divisor = math.pow(10, currencyDigits[snapshot.currency] ?? 2);
+    final min = values.fold(0, (total, row) => math.min(total, row.expenses));
+    final max = values.fold(
+      1,
+      (total, row) => math.max(total, math.max(row.income, row.expenses)),
+    );
+    final hasValues = values.any((row) => row.income != 0 || row.expenses != 0);
+    return GlassPanel(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Income & spending',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (final (label, color) in [
+                ('Income', gain),
+                ('Expenses', spend),
+              ]) ...[
+                Icon(Icons.circle, size: 8, color: color),
+                const SizedBox(width: 6),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(width: 11),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: compact ? 105 : 224,
+            child: !complete
+                ? Center(
+                    child: Text(data.firstWhere((row) => row.$2 != null).$2!),
+                  )
+                : !hasValues
+                ? const Center(
+                    child: Text(
+                      'Recorded income and spending will appear here.',
+                    ),
+                  )
+                : Semantics(
+                    label:
+                        'Recorded income and spending for the last four months',
+                    child: BarChart(
+                      BarChartData(
+                        minY: min * 1.16 / divisor,
+                        maxY: max * 1.16 / divisor,
+                        borderData: FlBorderData(show: false),
+                        gridData: FlGridData(
+                          drawVerticalLine: false,
+                          getDrawingHorizontalLine: (_) => FlLine(
+                            color: scheme.outline.withValues(alpha: .18),
+                            strokeWidth: 1,
+                            dashArray: [3, 5],
+                          ),
+                        ),
+                        titlesData: FlTitlesData(
+                          topTitles: const AxisTitles(),
+                          rightTitles: const AxisTitles(),
+                          leftTitles: const AxisTitles(),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              interval: 1,
+                              reservedSize: 22,
+                              getTitlesWidget: (value, _) {
+                                final index = value.toInt();
+                                if (index < 0 || index >= months.length) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Text(
+                                  DateFormat.MMM().format(months[index]),
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        barGroups: [
+                          for (final (index, row) in values.indexed)
+                            BarChartGroupData(
+                              x: index,
+                              barsSpace: 5,
+                              barRods: [
+                                for (final (minor, color) in [
+                                  (row.income, gain),
+                                  (row.expenses, spend),
+                                ])
+                                  BarChartRodData(
+                                    toY: minor / divisor,
+                                    color: color,
+                                    width: compact ? 9 : 12,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                              ],
+                            ),
+                        ],
+                      ),
+                      duration: motion(context),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({required this.snapshot});
+  final LedgerSnapshot snapshot;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(15, 13, 15, 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Recent activity', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 10),
+          if (snapshot.entries.isEmpty)
+            Text(
+              'Your recent transactions will appear here.',
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            )
+          else
+            for (final entry in snapshot.entries.take(4))
+              EntryTile(entry: entry, snapshot: snapshot),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+              onPressed: () => context.go('/transactions'),
+              label: const Text('View transactions'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -109,15 +583,29 @@ enum _ChartMode {
   final String label;
 }
 
-class CashFlowCard extends StatefulWidget {
-  const CashFlowCard({super.key, required this.snapshot});
-  final LedgerSnapshot snapshot;
-  @override
-  State<CashFlowCard> createState() => _CashFlowCardState();
+enum _CashFlowRange {
+  week('Past 7 days', days: 7),
+  month('Past 30 days', days: 30),
+  quarter('Next 3 months', months: 3),
+  halfYear('Next 6 months', months: 6),
+  year('Next 12 months', months: 12),
+  custom('Custom history');
+
+  const _CashFlowRange(this.label, {this.days, this.months});
+  final String label;
+  final int? days, months;
 }
 
-class _CashFlowCardState extends State<CashFlowCard> {
-  int? days = 30;
+class CashFlowCard extends ConsumerStatefulWidget {
+  const CashFlowCard({super.key, required this.snapshot});
+  final LedgerSnapshot snapshot;
+
+  @override
+  ConsumerState<CashFlowCard> createState() => _CashFlowCardState();
+}
+
+class _CashFlowCardState extends ConsumerState<CashFlowCard> {
+  _CashFlowRange range = _CashFlowRange.month;
   DateTimeRange? customDates;
   _ChartMode mode = _ChartMode.flow;
 
@@ -125,17 +613,134 @@ class _CashFlowCardState extends State<CashFlowCard> {
       DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
       86400000;
 
+  Future<void> _selectRange(_CashFlowRange? value, DateTime now) async {
+    if (value == null) return;
+    if (value == _CashFlowRange.custom) {
+      final dates = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(1900),
+        lastDate: now,
+        initialDateRange: customDates,
+      );
+      if (!mounted || dates == null) return;
+      setState(() {
+        customDates = dates;
+        range = value;
+      });
+      return;
+    }
+    setState(() => range = value);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final months = range.months;
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Cash flow', style: theme.textTheme.titleLarge),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (months == null)
+                DropdownButton<_ChartMode>(
+                  value: mode,
+                  onChanged: (value) {
+                    if (value != null) setState(() => mode = value);
+                  },
+                  items: [
+                    for (final item in _ChartMode.values)
+                      DropdownMenuItem(value: item, child: Text(item.label)),
+                  ],
+                ),
+              DropdownButton<_CashFlowRange>(
+                value: range,
+                onChanged: (value) => _selectRange(value, now),
+                items: [
+                  for (final item in _CashFlowRange.values)
+                    DropdownMenuItem(value: item, child: Text(item.label)),
+                ],
+              ),
+            ],
+          ),
+          if (months == null) ..._history(now) else ..._forecast(now, months),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _forecast(DateTime today, int months) {
     final snapshot = widget.snapshot;
     final currency = snapshot.currency;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final now = DateTime.now();
-    final start = days == null && customDates != null
+    final schedules = ref.watch(recurringProvider);
+    final dates = [
+      for (var month = 1; month <= months; month++)
+        savingsProjectionDate(today, month),
+    ];
+    return [
+      Text(
+        'Projected savings · through ${DateFormat.yMMMd().format(dates.last)}',
+        style: theme.textTheme.bodySmall,
+      ),
+      const SizedBox(height: 14),
+      schedules.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => const Text('Could not load scheduled transactions.'),
+        data: (state) {
+          final forecast = projectSavings(
+            snapshot,
+            state,
+            today,
+            months: [for (var month = 1; month <= months; month++) month],
+          );
+          final total = forecast.last;
+          if (total.saved == null ||
+              total.unspent == null ||
+              forecast.any((point) => point.saved == null)) {
+            return const Text(
+              'A projected total is unavailable. Check your exchange rates.',
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                formatMinor(total.saved!, currency),
+                style: theme.textTheme.titleLarge,
+              ),
+              Text(
+                '${formatMinor(total.unspent!, currency)} unspent after goal funding',
+              ),
+              const SizedBox(height: 12),
+              _CashFlowPlot(
+                values: [for (final point in forecast) point.saved!],
+                currency: currency,
+                description: 'Cumulative projected savings',
+                axisLabel: (index) => DateFormat.MMM().format(dates[index]),
+                tooltip: (index) => DateFormat.yMMMd().format(dates[index]),
+              ),
+              const Text('Based on scheduled transactions.'),
+            ],
+          );
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _history(DateTime now) {
+    final snapshot = widget.snapshot;
+    final currency = snapshot.currency;
+    final theme = Theme.of(context);
+    final start = range == _CashFlowRange.custom
         ? customDates!.start
-        : DateTime(now.year, now.month, now.day - (days ?? 30) + 1);
-    final end = days == null && customDates != null ? customDates!.end : now;
+        : DateTime(now.year, now.month, now.day - range.days! + 1);
+    final end = range == _CashFlowRange.custom ? customDates!.end : now;
     final firstDay = _ordinal(start);
     final span = _ordinal(end) - firstDay + 1;
     final step = math.max(1, (span / 32).ceil());
@@ -216,169 +821,149 @@ class _CashFlowCardState extends State<CashFlowCard> {
         if (activity != null) values.add(activityValue(activity));
       }
     }
-    final divisor = math.pow(10, currencyDigits[currency] ?? 2);
-    final spots = [
-      for (final (index, value) in values.indexed)
-        FlSpot(index.toDouble(), value / divisor),
-    ];
-    final axis = math.max(1, (values.length / 4).ceil()).toDouble();
     final dateLabel = DateFormat.MMMd();
+    return [
+      Text(
+        '${dateLabel.format(start)} – ${DateFormat.yMMMd().format(end)} · Combined in $currency',
+        style: theme.textTheme.bodySmall,
+      ),
+      const SizedBox(height: 14),
+      if (issue != null)
+        Text(issue, style: theme.textTheme.bodyMedium)
+      else if (!visible)
+        const SizedBox(
+          height: 145,
+          child: Center(child: Text('No activity in this date range.')),
+        )
+      else ...[
+        Text(formatMinor(total, currency), style: theme.textTheme.titleLarge),
+        const SizedBox(height: 12),
+        _CashFlowPlot(
+          values: values,
+          currency: currency,
+          description: mode.label,
+          axisLabel: (index) => dateLabel.format(startFor(index)),
+          tooltip: (index) => startFor(index) == endFor(index)
+              ? dateLabel.format(startFor(index))
+              : '${dateLabel.format(startFor(index))} – ${dateLabel.format(endFor(index))}',
+        ),
+      ],
+    ];
+  }
+}
 
-    return GlassPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Cash flow', style: theme.textTheme.titleLarge),
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              DropdownButton<_ChartMode>(
-                value: mode,
-                onChanged: (value) {
-                  if (value != null) setState(() => mode = value);
-                },
-                items: [
-                  for (final item in _ChartMode.values)
-                    DropdownMenuItem(value: item, child: Text(item.label)),
+class _CashFlowPlot extends StatelessWidget {
+  const _CashFlowPlot({
+    required this.values,
+    required this.currency,
+    required this.description,
+    required this.axisLabel,
+    required this.tooltip,
+  });
+
+  final List<int> values;
+  final String currency, description;
+  final String Function(int) axisLabel, tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final divisor = math.pow(10, currencyDigits[currency] ?? 2);
+    return Semantics(
+      label: '$description chart in $currency.',
+      child: SizedBox(
+        height: 177,
+        child: LineChart(
+          key: ValueKey((description, values.length)),
+          duration: motion(context),
+          LineChartData(
+            minX: 0,
+            maxX: math.max(1, values.length - 1).toDouble(),
+            lineBarsData: [
+              LineChartBarData(
+                spots: [
+                  for (final (index, value) in values.indexed)
+                    FlSpot(index.toDouble(), value / divisor),
                 ],
-              ),
-              DropdownButton<int>(
-                value: days ?? 0,
-                onChanged: (value) async {
-                  if (value == null) return;
-                  if (value != 0) {
-                    setState(() => days = value);
-                    return;
-                  }
-                  final range = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(1900),
-                    lastDate: now,
-                    initialDateRange: customDates,
-                  );
-                  if (mounted && range != null) {
-                    setState(() {
-                      customDates = range;
-                      days = null;
-                    });
-                  }
-                },
-                items: [
-                  for (final (number, label) in [
-                    (7, '7 days'),
-                    (30, '30 days'),
-                    (90, '90 days'),
-                    (182, '6 months'),
-                    (365, '12 months'),
-                    (0, 'Custom'),
-                  ])
-                    DropdownMenuItem(value: number, child: Text(label)),
-                ],
-              ),
-            ],
-          ),
-          Text(
-            '${dateLabel.format(start)} – ${DateFormat.yMMMd().format(end)} · Combined in $currency',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 14),
-          if (issue != null)
-            Text(issue, style: theme.textTheme.bodyMedium)
-          else if (!visible)
-            const SizedBox(
-              height: 145,
-              child: Center(child: Text('No activity in this date range.')),
-            )
-          else ...[
-            Text(
-              formatMinor(total, currency),
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Semantics(
-              label:
-                  '${mode.label} chart in $currency. ${formatMinor(total, currency)}.',
-              child: SizedBox(
-                height: 177,
-                child: LineChart(
-                  duration: motion(context),
-                  LineChartData(
-                    minX: 0,
-                    maxX: math.max(1, values.length - 1).toDouble(),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: spots,
-                        isCurved: false,
-                        color: scheme.primary,
-                        barWidth: 2.4,
-                        dotData: FlDotData(show: spots.length == 1),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: scheme.primary.withValues(alpha: .15),
-                        ),
-                      ),
+                isCurved: true,
+                preventCurveOverShooting: true,
+                isStrokeCapRound: true,
+                gradient: LinearGradient(
+                  colors: [
+                    scheme.primary,
+                    Color.lerp(scheme.primary, scheme.secondary, .54)!,
+                  ],
+                ),
+                barWidth: 2.8,
+                dotData: FlDotData(show: values.length == 1),
+                belowBarData: BarAreaData(
+                  show: true,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      scheme.primary.withValues(alpha: .23),
+                      scheme.primary.withValues(alpha: .015),
                     ],
-                    borderData: FlBorderData(show: false),
-                    gridData: FlGridData(
-                      drawVerticalLine: false,
-                      getDrawingHorizontalLine: (_) =>
-                          FlLine(color: scheme.outline.withValues(alpha: .22)),
-                    ),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(),
-                      rightTitles: const AxisTitles(),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 42,
-                          getTitlesWidget: (value, _) => Text(
-                            NumberFormat.compact().format(value),
-                            style: theme.textTheme.labelSmall,
-                          ),
-                        ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          interval: axis,
-                          reservedSize: 28,
-                          getTitlesWidget: (value, _) =>
-                              value.toInt() >= values.length
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Text(
-                                    dateLabel.format(startFor(value.toInt())),
-                                    style: theme.textTheme.labelSmall,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    lineTouchData: LineTouchData(
-                      touchTooltipData: LineTouchTooltipData(
-                        fitInsideHorizontally: true,
-                        fitInsideVertically: true,
-                        getTooltipColor: (_) => scheme.inverseSurface,
-                        getTooltipItems: (spots) => [
-                          for (final spot in spots)
-                            LineTooltipItem(
-                              '${dateLabel.format(startFor(spot.x.toInt()))}'
-                              '${step == 1 || startFor(spot.x.toInt()) == endFor(spot.x.toInt()) ? '' : ' – ${dateLabel.format(endFor(spot.x.toInt()))}'}\n'
-                              '${formatMinor(values[spot.x.toInt()], currency)}',
-                              TextStyle(color: scheme.onInverseSurface),
-                            ),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               ),
+            ],
+            borderData: FlBorderData(show: false),
+            gridData: FlGridData(
+              drawVerticalLine: false,
+              getDrawingHorizontalLine: (_) => FlLine(
+                color: scheme.outline.withValues(alpha: .22),
+                dashArray: [3, 5],
+              ),
             ),
-          ],
-        ],
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 42,
+                  getTitlesWidget: (value, _) => Text(
+                    NumberFormat.compact().format(value),
+                    style: theme.textTheme.labelSmall,
+                  ),
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  interval: math.max(1, (values.length / 4).ceil()).toDouble(),
+                  reservedSize: 28,
+                  getTitlesWidget: (value, _) => value.toInt() >= values.length
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            axisLabel(value.toInt()),
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            lineTouchData: LineTouchData(
+              touchTooltipData: LineTouchTooltipData(
+                fitInsideHorizontally: true,
+                fitInsideVertically: true,
+                getTooltipColor: (_) => scheme.inverseSurface,
+                getTooltipItems: (spots) => [
+                  for (final spot in spots)
+                    LineTooltipItem(
+                      '${tooltip(spot.x.toInt())}\n${formatMinor(values[spot.x.toInt()], currency)}',
+                      TextStyle(color: scheme.onInverseSurface),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -390,95 +975,143 @@ class SpendingCard extends StatelessWidget {
     required this.currency,
     required this.categories,
     this.issue,
+    this.compact = false,
   });
   final String currency;
   final Map<String, int> categories;
   final String? issue;
-  static const colors = [
-    Color(0xFFAA9DFF),
-    Color(0xFF71D6BA),
-    Color(0xFF76B4FF),
-    Color(0xFFF0AD92),
-    Color(0xFFDC8FC0),
-    Color(0xFFF0C977),
-  ];
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final colors = [
+      theme.colorScheme.primary,
+      dark ? const Color(0xFFF4A0B8) : const Color(0xFFD887B4),
+      dark ? const Color(0xFF88B2F1) : const Color(0xFF7289D9),
+      dark ? const Color(0xFFF1AD89) : const Color(0xFFD78F79),
+      dark ? const Color(0xFF91CBBB) : const Color(0xFF5BA995),
+      dark ? const Color(0xFFE6C277) : const Color(0xFFB69048),
+    ];
     final list = categories.entries.where((row) => row.value > 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final total = list.fold(0, (sum, item) => sum + item.value);
+    final limit = compact ? 3 : 5;
     final visible = [
-      ...list.take(5),
-      if (list.length > 5)
+      ...list.take(limit),
+      if (list.length > limit)
         MapEntry(
-          'Other categories',
-          list.skip(5).fold(0, (sum, item) => sum + item.value),
+          'Other',
+          list.skip(limit).fold(0, (sum, item) => sum + item.value),
         ),
     ];
+    final divisor = math.pow(10, currencyDigits[currency] ?? 2);
+    final ring = SizedBox(
+      height: compact ? 110 : 126,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ExcludeSemantics(
+            child: PieChart(
+              duration: motion(context),
+              PieChartData(
+                centerSpaceRadius: compact ? 35 : 47,
+                sectionsSpace: 3,
+                startDegreeOffset: -90,
+                sections: [
+                  for (final (index, item) in visible.indexed)
+                    PieChartSectionData(
+                      value: item.value.toDouble(),
+                      color: colors[index],
+                      showTitle: false,
+                      radius: compact ? 11 : 13,
+                      borderSide: BorderSide(
+                        color: Colors.white.withValues(alpha: dark ? .15 : .44),
+                        width: 1,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Center(
+            child: Semantics(
+              label: '${formatMinor(total, currency)} total spent',
+              excludeSemantics: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    NumberFormat.compact().format(total / divisor),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  Text(currency, style: theme.textTheme.labelSmall),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final legend = Column(
+      children: [
+        for (final (index, item) in visible.indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Icon(Icons.circle, size: 9, color: colors[index]),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(item.key, overflow: TextOverflow.ellipsis),
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  flex: compact ? 1 : 2,
+                  child: Text(
+                    compact
+                        ? '${(item.value * 100 / total).toStringAsFixed(0)}%'
+                        : '${formatMinor(item.value, currency)} · ${(item.value * 100 / total).toStringAsFixed(0)}%',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
 
     return GlassPanel(
+      padding: EdgeInsets.all(compact ? 16 : 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Spending by category', style: theme.textTheme.titleLarge),
+          Text('Spending by category', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           if (issue != null)
             Text(issue!, style: theme.textTheme.bodyMedium)
           else if (visible.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('Category totals appear after you record spending.'),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: compact ? 8 : 24),
+              child: const Text(
+                'Category totals appear after you record spending.',
+              ),
+            )
+          else if (compact)
+            Row(
+              children: [
+                SizedBox(width: 110, child: ring),
+                const SizedBox(width: 12),
+                Expanded(child: legend),
+              ],
             )
           else ...[
-            SizedBox(
-              height: 118,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  ExcludeSemantics(
-                    child: PieChart(
-                      duration: motion(context),
-                      PieChartData(
-                        centerSpaceRadius: 42,
-                        sectionsSpace: 3,
-                        sections: [
-                          for (final (index, item) in visible.indexed)
-                            PieChartSectionData(
-                              value: item.value.toDouble(),
-                              color: colors[index],
-                              showTitle: false,
-                              radius: 13,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${visible.length} groups',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
+            ring,
             const SizedBox(height: 9),
-            for (final (index, item) in visible.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Icon(Icons.circle, size: 9, color: colors[index]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(item.key, overflow: TextOverflow.ellipsis),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${formatMinor(item.value, currency)} · ${(item.value * 100 / total).toStringAsFixed(0)}%',
-                    ),
-                  ],
-                ),
-              ),
+            legend,
           ],
         ],
       ),

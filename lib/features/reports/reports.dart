@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/glass.dart';
@@ -86,6 +87,29 @@ class AnalyticsPage extends ConsumerWidget {
           ),
         ),
         CashFlowCard(snapshot: snapshot),
+        GlassPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Planning tools',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              ListTile(
+                leading: const Icon(Icons.pie_chart_outline_rounded),
+                title: const Text('Budgets'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/budgets'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.timeline_rounded),
+                title: const Text('Financial planner'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/planner'),
+              ),
+            ],
+          ),
+        ),
         SpendingCard(
           currency: snapshot.currency,
           categories: activity?.byCategory ?? const {},

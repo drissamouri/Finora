@@ -1,9 +1,13 @@
-FINORA 0.3.0
+FINORA 0.4.0
 
-Finora is the new name for GlassLedger. This update keeps the same ledger and automatically upgrades it when opened.
+Finora has a new Liquid Glass interface. Windows offers lavender light and charcoal dark appearances, with a floating sidebar. Android has a violet backdrop, a compact dashboard, and floating bottom navigation. Cards, charts, forms, and dialogs share the new design.
 
-Dashboard shows net worth and this month’s income and expenses on one screen. New income, expenses, and account transfers repeat monthly by default. Choose one-time entry by turning off Repeat monthly. Finora records due entries when the app opens.
+Find Budgets and Financial planner in Analytics under Planning tools.
 
-Goals can fund themselves from an account each month. Finora records transfers into a goal savings account in your ledger and skips contributions when funds are insufficient. The Subscriptions tab tracks bills, and Analytics shows projected savings and unspent money for 1, 3, 6, and 12 months.
+The dashboard now shows projected money left through the end of this month and a spending ring by category. Both fit on the dashboard without scrolling.
 
-Finora works offline. The Windows installer is unsigned. Android upgrades use the same release signing identity. See BUILD-VERIFICATION.txt for the checks performed and artifact hashes.
+In Analytics, choose Next 3 months, Next 6 months, or Next 12 months in Cash flow to see projected savings from your scheduled transactions. Shorter and custom ranges show history.
+
+Account and goal details now have a Delete action that asks for confirmation. Deleting an account also removes its transactions and schedules. Deleting a goal stops its funding and keeps its savings account and past ledger transfers.
+
+The Windows installer is unsigned. The Android APK uses the same release signing identity as previous versions. See BUILD-VERIFICATION.txt for the checks performed.

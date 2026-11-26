@@ -39,11 +39,14 @@ class SubscriptionsPage extends ConsumerWidget {
       error: (_, _) =>
           const Center(child: Text('Could not load subscriptions.')),
       data: (data) {
-        final subscriptions = data.rules
-            .where((rule) => rule.subscription)
-            .toList();
         final today = dayOnly(DateTime.now());
         final accounts = {for (final item in snapshot.accounts) item.id: item};
+        final subscriptions = data.rules
+            .where(
+              (rule) =>
+                  rule.subscription && accounts.containsKey(rule.accountId),
+            )
+            .toList();
         final monthly = subscriptions
             .where(
               (rule) =>

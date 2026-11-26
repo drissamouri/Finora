@@ -9,8 +9,10 @@ import '../core/app_lock.dart';
 import '../core/ledger.dart';
 import '../core/repository.dart';
 import '../features/accounts/accounts.dart';
+import '../features/budgets/budgets.dart';
 import '../features/dashboard/dashboard.dart';
 import '../features/goals/goals.dart';
+import '../features/planner/planner.dart';
 import '../features/recurring/recurring.dart';
 import '../features/reports/reports.dart';
 import '../features/settings/app_lock_ui.dart';
@@ -267,6 +269,18 @@ enum Destination {
     AnalyticsPage(),
   ),
   reports('/reports', 'Reports', Icons.summarize_outlined, ReportsPage()),
+  budgets(
+    '/budgets',
+    'Budgets',
+    Icons.pie_chart_outline_rounded,
+    BudgetsPage(),
+  ),
+  planner(
+    '/planner',
+    'Financial planner',
+    Icons.timeline_rounded,
+    PlannerPage(),
+  ),
   settings('/settings', 'Settings', Icons.tune_outlined, SettingsPage()),
   more('/more', 'More', Icons.grid_view_rounded, MorePage());
 
@@ -274,6 +288,8 @@ enum Destination {
   final String path, label;
   final IconData icon;
   final Widget page;
+
+  bool get isPlanningTool => this == budgets || this == planner;
 
   bool get isPrimary =>
       this == dashboard ||
@@ -293,18 +309,16 @@ class LedgerShell extends ConsumerWidget {
       (item) => item.path == location,
       orElse: () => Destination.dashboard,
     );
-    final theme = Theme.of(context);
+    final active = current.isPlanningTool ? Destination.analytics : current;
     void navigate(Destination destination) => context.go(destination.path);
     void add() {
       final snapshot = ref.read(ledgerProvider).value;
-      if (snapshot == null) return;
-      showEntryEditor(context, ref, snapshot);
+      if (snapshot != null) showEntryEditor(context, ref, snapshot);
     }
 
     void search() {
       final snapshot = ref.read(ledgerProvider).value;
-      if (snapshot == null) return;
-      showLedgerSearch(context, snapshot);
+      if (snapshot != null) showLedgerSearch(context, snapshot);
     }
 
     return CallbackShortcuts(
@@ -327,189 +341,379 @@ class LedgerShell extends ConsumerWidget {
           body: LedgerBackdrop(
             child: SafeArea(
               child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 910;
-                  final mobile = [
-                    Destination.dashboard,
-                    Destination.transactions,
-                    Destination.goals,
-                    Destination.subscriptions,
-                    Destination.more,
-                  ];
-                  final mobileIndex = mobile.indexOf(current);
-                  final body = Column(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          wide ? 28 : 16,
-                          16,
-                          wide ? 28 : 12,
-                          12,
-                        ),
-                        child: Row(
-                          children: [
-                            if (!wide) ...[
-                              const BrandMark(size: 34),
-                              const SizedBox(width: 10),
-                            ],
-                            Expanded(
-                              child: Text(
-                                current.label,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -.6,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Search (Ctrl+K)',
-                              onPressed: search,
-                              icon: const Icon(Icons.search),
-                            ),
-                            if (wide) ...[
-                              const SizedBox(width: 8),
-                              FilledButton.icon(
-                                onPressed: add,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add transaction'),
-                              ),
-                            ] else
-                              IconButton.filled(
-                                tooltip: 'Add transaction',
-                                onPressed: add,
-                                icon: const Icon(Icons.add),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Expanded(child: child),
-                      if (!wide)
-                        NavigationBar(
-                          height: 64,
-                          backgroundColor: theme.colorScheme.surface,
-                          selectedIndex: mobileIndex < 0
-                              ? mobile.length - 1
-                              : mobileIndex,
-                          onDestinationSelected: (index) =>
-                              navigate(mobile[index]),
-                          destinations: [
-                            for (final item in mobile)
-                              NavigationDestination(
-                                icon: Icon(item.icon),
-                                label: switch (item) {
-                                  Destination.dashboard => 'Home',
-                                  Destination.transactions => 'Activity',
-                                  _ => item.label,
-                                },
-                              ),
-                          ],
-                        ),
-                    ],
+                builder: (context, bounds) {
+                  final wide = bounds.maxWidth >= 910;
+                  final toolbar = _LedgerToolbar(
+                    title: current.label,
+                    desktop: wide,
+                    search: search,
+                    add: add,
                   );
-                  if (!wide) return body;
-                  return Row(
-                    children: [
-                      SizedBox(
-                        width: 224,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
-                          child: GlassPanel(
-                            blur: true,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 14,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    4,
-                                    4,
-                                    0,
-                                    16,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const BrandMark(),
-                                      const SizedBox(width: 9),
-                                      Expanded(
-                                        child: Text(
-                                          Brand.name,
-                                          style: theme.textTheme.titleMedium,
-                                          maxLines: 2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                  if (!wide) {
+                    return Column(
+                      children: [
+                        toolbar,
+                        Expanded(child: child),
+                        _MobileDock(current: active, navigate: navigate),
+                      ],
+                    );
+                  }
+                  final inset = bounds.maxWidth >= 1260 ? 28.0 : 14.0;
+                  return Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(inset),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1560),
+                        child: GlassPanel(
+                          frame: true,
+                          blur: true,
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                width: bounds.maxWidth >= 1240 ? 192 : 166,
+                                child: _LedgerSidebar(
+                                  current: active,
+                                  navigate: navigate,
                                 ),
-                                Expanded(
-                                  child: ListView(
-                                    children: [
-                                      for (final destination
-                                          in Destination.values.where(
-                                            (item) => item != Destination.more,
-                                          ))
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 4,
-                                          ),
-                                          child: ListTile(
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(13),
-                                            ),
-                                            leading: Icon(
-                                              destination.icon,
-                                              size: 20,
-                                            ),
-                                            title: Text(destination.label),
-                                            selected: current == destination,
-                                            selectedTileColor: theme
-                                                .colorScheme
-                                                .primary
-                                                .withValues(alpha: .13),
-                                            onTap: () => navigate(destination),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    toolbar,
+                                    Expanded(child: child),
+                                  ],
                                 ),
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    left: 12,
-                                    top: 12,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.lock_outline,
-                                        size: 15,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'Local ledger',
-                                        style: theme.textTheme.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      Expanded(child: body),
-                    ],
+                    ),
                   );
                 },
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LedgerToolbar extends StatelessWidget {
+  const _LedgerToolbar({
+    required this.title,
+    required this.desktop,
+    required this.search,
+    required this.add,
+  });
+  final String title;
+  final bool desktop;
+  final VoidCallback search, add;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final heading = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: desktop
+          ? theme.textTheme.headlineLarge
+          : theme.textTheme.headlineSmall,
+    );
+    final tools = [
+      if (!desktop)
+        _GlassAction(
+          tooltip: 'Search (Ctrl+K)',
+          icon: Icons.search_rounded,
+          onPressed: search,
+        ),
+      if (!desktop) const SizedBox(width: 7),
+      if (desktop)
+        FilledButton.icon(
+          onPressed: add,
+          icon: const Icon(Icons.add_rounded, size: 19),
+          label: const Text('Add transaction'),
+        )
+      else
+        IconButton.filled(
+          tooltip: 'Add transaction',
+          onPressed: add,
+          icon: const Icon(Icons.add_rounded),
+        ),
+    ];
+    if (!desktop) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 14, 9),
+        child: Row(
+          children: [
+            const BrandMark(size: 34),
+            const SizedBox(width: 11),
+            Expanded(child: heading),
+            ...tools,
+          ],
+        ),
+      );
+    }
+    final dark = theme.brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 13, 20, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Material(
+                      color: dark
+                          ? const Color(0xFF333138)
+                          : Colors.white.withValues(alpha: .49),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: colors.outline.withValues(alpha: .18),
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: search,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.search_rounded,
+                                size: 18,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  'Search Finora',
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Ctrl K',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ...tools,
+            ],
+          ),
+          const SizedBox(height: 14),
+          heading,
+        ],
+      ),
+    );
+  }
+}
+
+class _GlassAction extends StatelessWidget {
+  const _GlassAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) => GlassPanel(
+    padding: EdgeInsets.zero,
+    child: IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon, size: 21),
+      onPressed: onPressed,
+    ),
+  );
+}
+
+class _LedgerSidebar extends StatelessWidget {
+  const _LedgerSidebar({required this.current, required this.navigate});
+  final Destination current;
+  final ValueChanged<Destination> navigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(10, 15, 10, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(7, 0, 5, 24),
+            child: Row(
+              children: [
+                const BrandMark(size: 37),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    Brand.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final (label, items) in [
+                  (
+                    'Workspace',
+                    const [
+                      Destination.dashboard,
+                      Destination.transactions,
+                      Destination.accounts,
+                      Destination.goals,
+                      Destination.subscriptions,
+                    ],
+                  ),
+                  (
+                    'Analysis',
+                    const [
+                      Destination.analytics,
+                      Destination.reports,
+                      Destination.settings,
+                    ],
+                  ),
+                ]) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 7, 6, 6),
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  for (final destination in items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: ListTile(
+                        minTileHeight: 44,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                        ),
+                        horizontalTitleGap: 9,
+                        leading: Icon(destination.icon, size: 18),
+                        title: Text(
+                          destination.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        titleTextStyle: theme.textTheme.labelLarge,
+                        selected: current == destination,
+                        selectedColor: colors.primary,
+                        selectedTileColor: colors.primary.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? .16
+                              : .115,
+                        ),
+                        onTap: () => navigate(destination),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(9, 12, 0, 0),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.lock_outline_rounded,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'On this device',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MobileDock extends StatelessWidget {
+  const _MobileDock({required this.current, required this.navigate});
+  final Destination current;
+  final ValueChanged<Destination> navigate;
+  static const items = [
+    Destination.dashboard,
+    Destination.transactions,
+    Destination.goals,
+    Destination.subscriptions,
+    Destination.more,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final index = items.indexOf(current);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 9),
+      child: GlassPanel(
+        blur: true,
+        emphasis: true,
+        padding: EdgeInsets.zero,
+        child: NavigationBar(
+          height: 63,
+          selectedIndex: index < 0 ? items.length - 1 : index,
+          onDestinationSelected: (index) => navigate(items[index]),
+          destinations: [
+            for (final item in items)
+              NavigationDestination(
+                icon: Icon(item.icon),
+                label: switch (item) {
+                  Destination.dashboard => 'Home',
+                  Destination.transactions => 'Activity',
+                  _ => item.label,
+                },
+              ),
+          ],
         ),
       ),
     );
@@ -522,7 +726,8 @@ class MorePage extends StatelessWidget {
   Widget build(BuildContext context) => PageBody(
     children: [
       for (final item in Destination.values.where(
-        (item) => !item.isPrimary && item != Destination.more,
+        (item) =>
+            !item.isPrimary && !item.isPlanningTool && item != Destination.more,
       ))
         GlassPanel(
           padding: const EdgeInsets.all(4),

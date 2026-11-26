@@ -8,6 +8,165 @@ import 'package:glassledger/core/repository.dart';
 import 'package:glassledger/core/savings_projection.dart';
 
 void main() {
+  test('month-end forecast combines recorded activity and due plans', () {
+    final now = DateTime(2026, 11, 15);
+    final snapshot = LedgerSnapshot(
+      const [
+        LedgerAccount('cash', 'Checking', 'MAD', AccountKind.checking, 0),
+        LedgerAccount('goal', 'Trip', 'MAD', AccountKind.savings, 0),
+      ],
+      [
+        Entry(
+          id: 'pay',
+          accountId: 'cash',
+          kind: EntryKind.income,
+          minor: 100000,
+          date: now,
+          title: 'Salary',
+        ),
+        Entry(
+          id: 'food',
+          accountId: 'cash',
+          kind: EntryKind.expense,
+          minor: 20000,
+          date: now,
+          title: 'Food',
+        ),
+        Entry(
+          id: 'move',
+          accountId: 'cash',
+          destinationId: 'goal',
+          kind: EntryKind.transfer,
+          minor: 15000,
+          date: now,
+          title: 'Trip',
+        ),
+      ],
+      const [],
+      const [],
+      const [
+        LedgerGoal('trip', 'Trip', 'MAD', 100000, 15000, null),
+        LedgerGoal('manual', 'Emergency fund', 'MAD', 100000, 2500, null),
+      ],
+      const {},
+      [
+        ContributionRow(
+          id: 'reserve',
+          goalId: 'manual',
+          minor: 2500,
+          postedOn: dateKey(now),
+        ),
+      ],
+    );
+    final schedules = RecurringState([
+      ScheduledRule(
+        'rent',
+        'Rent',
+        'cash',
+        EntryKind.expense,
+        25000,
+        Schedule(DateTime(2026, 11, 27), Cadence.monthly),
+      ),
+      ScheduledRule(
+        'gift',
+        'Gift',
+        'cash',
+        EntryKind.income,
+        10000,
+        Schedule(DateTime(2026, 12, 1), Cadence.monthly),
+      ),
+      ScheduledRule(
+        'trip',
+        'Trip',
+        'cash',
+        EntryKind.transfer,
+        5000,
+        Schedule(DateTime(2026, 11, 22), Cadence.monthly),
+        destinationId: 'goal',
+        goalId: 'trip',
+      ),
+    ], {});
+    expect(projectMonthUnspent(snapshot, schedules, now), 32500);
+    final forecast = projectSavings(
+      snapshot,
+      schedules,
+      now,
+      months: [1, 2, 3],
+    );
+    expect(forecast.map((month) => month.saved), [-15000, -30000, -45000]);
+    expect(forecast.last.unspent, -60000);
+  });
+
+  test(
+    'deleting a goal stops funding and keeps its savings transactions',
+    () async {
+      final ledger = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
+      addTearDown(ledger.db.close);
+      final schedules = RecurringRepository(ledger);
+      final cash = await ledger.addAccount(
+        'Checking',
+        'MAD',
+        AccountKind.checking,
+        12000,
+      );
+      final date = dayOnly(DateTime.now());
+      final goal = await schedules.saveFundedGoal(
+        name: 'Trip',
+        sourceId: cash,
+        target: 10000,
+        monthly: 5000,
+        start: date,
+      );
+      await ledger.deleteGoal(goal);
+      final snapshot = await ledger.read();
+      expect(snapshot.goals, isEmpty);
+      expect(snapshot.contributions, isEmpty);
+      expect((await schedules.watch().first).rules, isEmpty);
+      expect(snapshot.accounts, hasLength(2));
+      expect(snapshot.entries.single.minor, 5000);
+      expect(snapshot.entries.single.goalFunding, isFalse);
+    },
+  );
+
+  test('deleting an account removes both transfer legs and retains the linked goal', () async {
+    final ledger = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
+    addTearDown(ledger.db.close);
+    final schedules = RecurringRepository(ledger);
+    final cash = await ledger.addAccount(
+      'Checking',
+      'MAD',
+      AccountKind.checking,
+      12000,
+    );
+    final date = dayOnly(DateTime.now());
+    final goal = await schedules.saveFundedGoal(
+      name: 'Trip',
+      sourceId: cash,
+      target: 10000,
+      monthly: 5000,
+      start: date,
+    );
+    final snapshots = await ledger.read();
+    final savings = snapshots.accounts.singleWhere((item) => item.id != cash);
+    await ledger.saveEntry(
+      Entry(
+        id: 'unrelated',
+        accountId: savings.id,
+        kind: EntryKind.income,
+        minor: 2000,
+        date: date,
+        title: 'Gift',
+      ),
+    );
+    await ledger.deleteAccount(cash);
+    final snapshot = await ledger.read();
+    expect(snapshot.accounts.single.id, savings.id);
+    expect(snapshot.entries.single.id, 'unrelated');
+    expect(snapshot.goals.single.id, goal);
+    expect(snapshot.goals.single.allocated, 2000);
+    expect((await schedules.watch().first).rules, isEmpty);
+  });
+
   test('funded goals debit the selected account and projections cap contributions at the target', () async {
     final ledger = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
     addTearDown(ledger.db.close);

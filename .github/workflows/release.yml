@@ -115,6 +115,18 @@ jobs:
         env:
           ARTIFACT_URL: ${{ steps.windows_artifact.outputs.artifact-url }}
         run: Add-Content $env:GITHUB_STEP_SUMMARY "[Download the Windows installer bundle]($env:ARTIFACT_URL)"
+      - name: Capture the Windows dashboards with test ledger data
+        shell: pwsh
+        run: |
+          $output = Join-Path $PWD 'release/windows-visual'
+          flutter test --no-pub -d windows integration_test/dashboard_capture_test.dart --dart-define=FINORA_CAPTURE=true "--dart-define=FINORA_VISUAL_OUTPUT=$output"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Finora-Visual-Windows-${{ needs.version.outputs.name }}
+          path: release/windows-visual/
+          if-no-files-found: error
+          retention-days: 30
 
   android:
     name: Signed Android APK

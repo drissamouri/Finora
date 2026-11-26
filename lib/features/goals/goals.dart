@@ -73,58 +73,71 @@ class GoalProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final weekly = goal.requiredWeekly(DateTime.now());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final progress = goal.progress.clamp(0.0, 1.0);
+    final color = progress == 1 ? positive(context) : theme.colorScheme.primary;
+    final percent = '${(progress * 100).round()}%';
+    return Row(
       children: [
-        Row(
-          children: [
-            Icon(
-              Icons.flag_outlined,
-              size: 18,
-              color: theme.colorScheme.primary,
+        Semantics(
+          label: 'Savings goal progress',
+          value: percent,
+          excludeSemantics: true,
+          child: SizedBox.square(
+            dimension: 64,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 5,
+                  strokeCap: StrokeCap.round,
+                  color: color,
+                  backgroundColor: color.withValues(alpha: .16),
+                ),
+                Center(
+                  child: Text(
+                    percent,
+                    style: theme.textTheme.labelLarge?.copyWith(color: color),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(goal.name, style: theme.textTheme.titleMedium),
-            ),
-            if (onTap != null)
-              IconButton(
-                onPressed: onTap,
-                tooltip: 'Open ${goal.name}',
-                icon: const Icon(Icons.chevron_right),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '${formatMinor(goal.allocated, goal.currency)} of ${formatMinor(goal.target, goal.currency)}',
-        ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: goal.progress.clamp(0.0, 1.0),
-          minHeight: 7,
-          borderRadius: BorderRadius.circular(8),
-          color: goal.progress >= 1
-              ? positive(context)
-              : theme.colorScheme.primary,
-          semanticsLabel: 'Savings goal progress',
-        ),
-        const SizedBox(height: 8),
-        Text(
-          goal.remaining == 0
-              ? 'Target reached'
-              : '${(goal.progress * 100).toStringAsFixed(0)}% funded · ${formatMinor(goal.remaining, goal.currency)} to go',
-          style: TextStyle(
-            color: goal.remaining == 0
-                ? positive(context)
-                : theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        if (goal.due != null)
-          Text('Target date · ${DateFormat.yMMMd().format(goal.due!)}'),
-        if (weekly != null)
-          Text(
-            '${formatMinor(weekly, goal.currency)} per week to reach your target',
+        const SizedBox(width: 15),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(goal.name, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 3),
+              Text(
+                '${formatMinor(goal.allocated, goal.currency)} of ${formatMinor(goal.target, goal.currency)}',
+              ),
+              Text(
+                goal.remaining == 0
+                    ? 'Target reached'
+                    : '${formatMinor(goal.remaining, goal.currency)} to go',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: goal.remaining == 0
+                      ? color
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (goal.due != null)
+                Text('Target date · ${DateFormat.yMMMd().format(goal.due!)}'),
+              if (weekly != null)
+                Text(
+                  '${formatMinor(weekly, goal.currency)} per week to reach your target',
+                ),
+            ],
+          ),
+        ),
+        if (onTap != null)
+          IconButton(
+            onPressed: onTap,
+            tooltip: 'Open ${goal.name}',
+            icon: const Icon(Icons.chevron_right),
           ),
       ],
     );
@@ -242,6 +255,9 @@ void showGoalDetails(BuildContext parent, String goalId) {
         final source = snapshot.accounts
             .where((account) => account.id == funding?.accountId)
             .firstOrNull;
+        final savings = snapshot.accounts
+            .where((account) => account.id == funding?.destinationId)
+            .firstOrNull;
         return SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
@@ -296,6 +312,44 @@ void showGoalDetails(BuildContext parent, String goalId) {
                 onPressed: () =>
                     showEditor<void>(context, GoalSimulator(goal: goal)),
                 child: const Text('Simulate contributions'),
+              ),
+              if (savings != null)
+                TextButton.icon(
+                  onPressed: () => showAccountDetails(context, savings.id),
+                  icon: const Icon(Icons.savings_outlined),
+                  label: const Text('Manage savings account'),
+                ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () async {
+                  final confirmed = await confirmAction(
+                    context,
+                    'Delete ${goal.name}?',
+                    'This permanently deletes the goal and its contribution history and stops monthly funding. Any linked savings account and recorded transfers stay in your ledger.',
+                    'Delete goal',
+                    destructive: true,
+                  );
+                  if (!confirmed || !context.mounted) return;
+                  try {
+                    final repository = await ref.read(
+                      repositoryProvider.future,
+                    );
+                    await repository.deleteGoal(goal.id);
+                    if (context.mounted &&
+                        ModalRoute.of(context)?.isCurrent == true) {
+                      Navigator.pop(context);
+                    }
+                  } catch (error) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(userError(error))));
+                    }
+                  }
+                },
+                child: const Text('Delete goal'),
               ),
               if (history.isNotEmpty) ...[
                 const SizedBox(height: 16),

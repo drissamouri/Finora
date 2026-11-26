@@ -45,6 +45,8 @@ void main() {
       await tester.tap(start);
       await tester.pumpAndSettle();
       expect(find.text('Net worth'), findsOneWidget);
+      expect(find.text('Left this month'), findsOneWidget);
+      expect(find.text('Spending by category'), findsOneWidget);
       expect(find.text('5,000.00 MAD'), findsWidgets);
       expect(
         find.descendant(
