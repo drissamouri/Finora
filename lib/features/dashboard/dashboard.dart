@@ -52,6 +52,7 @@ class DashboardPage extends ConsumerWidget {
           categories: report.activity?.byCategory ?? const {},
           issue: report.activityIssue,
           compact: compact,
+          smallRing: desktop && compact,
         );
         final history = _IncomeHistoryCard(
           snapshot: snapshot,
@@ -985,11 +986,13 @@ class SpendingCard extends StatelessWidget {
     required this.categories,
     this.issue,
     this.compact = false,
+    this.smallRing = false,
   });
   final String currency;
   final Map<String, int> categories;
   final String? issue;
   final bool compact;
+  final bool smallRing;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1015,8 +1018,9 @@ class SpendingCard extends StatelessWidget {
         ),
     ];
     final divisor = math.pow(10, currencyDigits[currency] ?? 2);
+    final ringSize = smallRing ? 80.0 : 110.0;
     final ring = SizedBox(
-      height: compact ? 110 : 126,
+      height: compact ? ringSize : 126,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1024,7 +1028,7 @@ class SpendingCard extends StatelessWidget {
             child: PieChart(
               duration: motion(context),
               PieChartData(
-                centerSpaceRadius: compact ? 35 : 47,
+                centerSpaceRadius: smallRing ? 28 : (compact ? 35 : 47),
                 sectionsSpace: 3,
                 startDegreeOffset: -90,
                 sections: [
@@ -1075,18 +1079,22 @@ class SpendingCard extends StatelessWidget {
                   child: Text(item.key, overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(width: 5),
-                Flexible(
-                  flex: compact ? 1 : 2,
-                  child: Text(
-                    compact
-                        ? '${(item.value * 100 / total).toStringAsFixed(0)}%'
-                        : '${formatMinor(item.value, currency)} · ${(item.value * 100 / total).toStringAsFixed(0)}%',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
+                if (compact)
+                  Text(
+                    '${(item.value * 100 / total).toStringAsFixed(0)}%',
                     style: theme.textTheme.bodySmall,
+                  )
+                else
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      '${formatMinor(item.value, currency)} · ${(item.value * 100 / total).toStringAsFixed(0)}%',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1112,8 +1120,8 @@ class SpendingCard extends StatelessWidget {
           else if (compact)
             Row(
               children: [
-                SizedBox(width: 110, child: ring),
-                const SizedBox(width: 12),
+                SizedBox(width: ringSize, child: ring),
+                SizedBox(width: smallRing ? 8 : 12),
                 Expanded(child: legend),
               ],
             )
