@@ -18,12 +18,14 @@ class WindowsFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!usesWindowsCaption) return child;
-    return LedgerBackdrop(
-      child: Column(
-        children: [
-          _WindowsCaption(search: search),
-          Expanded(child: child),
-        ],
+    return Overlay.wrap(
+      child: LedgerBackdrop(
+        child: Column(
+          children: [
+            _WindowsCaption(search: search),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }

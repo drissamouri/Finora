@@ -23,25 +23,39 @@ void main() {
     ('android', const Size(412, 892), 'light'),
     ('compact-phone', const Size(320, 568), 'dark'),
   ]) {
-    testWidgets('$name fits the dashboard', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final directory = Platform.environment['FINORA_CAPTURE_DIR'];
-      final oldShadowSetting = debugDisableShadows;
-      if (directory != null) debugDisableShadows = false;
-      try {
-        await renderDashboard(
-          tester,
-          theme: theme,
-          capture: directory == null
-              ? null
-              : File(path.join(directory, 'finora-$name.png')),
-        );
-      } finally {
-        debugDisableShadows = oldShadowSetting;
-      }
-    });
+    testWidgets(
+      '$name fits the dashboard',
+      variant: TargetPlatformVariant({
+        name.startsWith('windows')
+            ? TargetPlatform.windows
+            : TargetPlatform.android,
+      }),
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final directory = Platform.environment['FINORA_CAPTURE_DIR'];
+        final oldShadowSetting = debugDisableShadows;
+        if (directory != null) debugDisableShadows = false;
+        try {
+          await renderDashboard(
+            tester,
+            theme: theme,
+            capture: directory == null
+                ? null
+                : File(path.join(directory, 'finora-$name.png')),
+            beforeCapture: name.startsWith('windows')
+                ? () async {
+                    expect(find.byTooltip('Minimize'), findsOneWidget);
+                    expect(find.byTooltip('Close'), findsOneWidget);
+                  }
+                : null,
+          );
+        } finally {
+          debugDisableShadows = oldShadowSetting;
+        }
+      },
+    );
   }
 }
