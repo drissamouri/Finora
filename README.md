@@ -1,21 +1,28 @@
+<img src="assets/brand/finora-mark.svg" width="84" height="84" alt="Finora rising F mark">
+
 # Finora
 
-Finora is an offline personal finance app for Windows and Android. It includes accounts, income, expenses, transfers, goals, subscriptions, savings projections, reports, and encrypted backups. New ledgers start empty.
+Finora is an offline personal finance app for Windows and Android. Track where your money is today, what is due this month, and how much you can save next.
 
-## Installation
+## Install
 
-The **Finora-Release** package contains **Finora-Setup.exe**, **Finora.apk**, and installation instructions. It installs without a development toolkit. See [release status](PROGRESS.md) and [release build instructions](docs/release-builds.md).
+- **Windows 10 or 11, x64.** Run `Finora-Setup.exe`. The installer includes the app runtime.
+- **Android 7 or later.** Open `Finora.apk` on your phone. To keep existing data, install it over the previous Finora version signed with the same release key.
 
-## Ledger and privacy
+The release bundle includes both installers, release notes, and SHA-256 checksums. [Release status](PROGRESS.md) · [Changelog](CHANGELOG.md)
 
-Finora stores amounts in integer minor units. New income, expenses, and transfers default to monthly recurrence. Turn off **Repeat monthly** to save a one-time entry. Finora posts due automatic entries when it opens or resumes. The **Scheduled transactions** menu inside Transactions lets you pause or resume a schedule. Existing manual schedules can be recorded when due.
+## What you can do
 
-New goals move funds from the chosen source to a dedicated savings account inside the ledger. Scheduled contributions stop at the target and skip months with insufficient funds. Analytics projects scheduled income and spending and estimates how much remains after funding goals over the next 1, 3, 6, and 12 months.
+- **Dashboard.** See combined net worth and estimated month-end balances for each active account.
+- **Transactions and transfers.** Record one-time or monthly income, expenses, and transfers. The Transfers tab shows monthly schedules and posted transfers by month.
+- **Goals.** Choose a funding account, amount, and first contribution date. Edit goals and follow progress and estimated completion.
+- **Subscriptions and analytics.** Track renewals and forecast savings and available cash over the next 1, 3, 6, or 12 calendar months.
+- **Data and appearance.** Change the reporting currency, enter dated exchange rates, switch light or dark mode and accent colors, import or export data, and create encrypted backups.
 
-Enter dated exchange rates in Settings. Combined balances use the report date, recorded income and expenses use their posting dates, and projections use the rates available today. Missing rates leave the affected totals unavailable.
+## Local data
 
-Use **Settings → Data and backups** to preview/import a CSV, export data, or make a password-encrypted backup. A restore replaces the ledger in one transaction. See [data protection](docs/security.md) for details.
+New installations start with no financial records. Finora uses encrypted SQLite and stores the database key in the operating system’s secure storage. Backups are password encrypted. Scheduled transactions post when the app opens or resumes, and you can turn off **Repeat monthly** for a one-time entry. [Data protection](docs/security.md)
 
-## Source maintenance
+## Build and verify
 
-The repository targets Flutter 3.50.1 and Dart 3.14. Use the [GitHub-hosted build process](docs/release-builds.md) to verify and package native releases. The source includes the generated Drift schema, package lockfile, platform runners, checks, and integration tests. The Android label, Windows product resources, and palette are configurable. [Flutter runner license](docs/flutter-runner-license.txt)
+The project uses Flutter 3.50.1 and Dart 3.14. From the repository root, run `flutter pub get --enforce-lockfile`, `flutter analyze`, and `flutter test`. Platform packaging and screenshot capture run on hosted Windows and Android runners. [Architecture](docs/architecture.md) · [Release builds](docs/release-builds.md) · [Flutter runner license](docs/flutter-runner-license.txt)

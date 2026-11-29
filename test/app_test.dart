@@ -40,7 +40,7 @@ void main() {
         find.widgetWithText(TextField, 'Opening balance (optional)'),
         '5000',
       );
-      final start = find.text('Open my ledger');
+      final start = find.text('Open Finora');
       await tester.ensureVisible(start);
       await tester.tap(start);
       await tester.pumpAndSettle();
@@ -56,8 +56,11 @@ void main() {
         findsNothing,
       );
       expect(find.text('Goals'), findsOneWidget);
-      expect(find.text('Subscriptions'), findsOneWidget);
+      expect(find.text('Transfers'), findsOneWidget);
       expect(find.text('Budgets'), findsNothing);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Subscriptions'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

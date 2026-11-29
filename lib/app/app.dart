@@ -18,6 +18,7 @@ import '../features/reports/reports.dart';
 import '../features/settings/app_lock_ui.dart';
 import '../features/settings/settings.dart';
 import '../features/transactions/transactions.dart';
+import '../features/transfers/transfers.dart';
 import 'glass.dart';
 import 'state.dart';
 import 'windows_caption.dart';
@@ -176,8 +177,8 @@ class _LedgerAppState extends ConsumerState<_LedgerApp> {
       _ => ThemeMode.dark,
     };
     final accent = switch (preferences['accent']) {
-      'mint' => const Color(0xFF80E3CF),
-      'sky' => const Color(0xFF94C7FF),
+      'mint' => Brand.mint,
+      'sky' => Brand.sky,
       _ => Brand.accent,
     };
     final contrast = preferences['highContrast'] == 'true';
@@ -237,7 +238,7 @@ class _LedgerAppState extends ConsumerState<_LedgerApp> {
                 padding: const EdgeInsets.all(24),
                 child: EmptyPanel(
                   icon: Icons.lock_outline,
-                  title: 'Unable to open the ledger',
+                  title: 'Unable to open Finora',
                   detail: 'Check that this device can access its secure storage, then try again.',
                   action: FilledButton(
                     onPressed: () {
@@ -265,6 +266,7 @@ enum Destination {
     Icons.receipt_long_outlined,
     TransactionsPage(),
   ),
+  transfers('/transfers', 'Transfers', Icons.swap_horiz, TransfersPage()),
   accounts(
     '/accounts',
     'Accounts',
@@ -311,7 +313,7 @@ enum Destination {
       this == dashboard ||
       this == transactions ||
       this == goals ||
-      this == subscriptions;
+      this == transfers;
 }
 
 class LedgerShell extends ConsumerWidget {
@@ -326,10 +328,18 @@ class LedgerShell extends ConsumerWidget {
       orElse: () => Destination.dashboard,
     );
     final active = current.isPlanningTool ? Destination.analytics : current;
+    final isTransfersPage = current == Destination.transfers;
     void navigate(Destination destination) => context.go(destination.path);
     void add() {
       final snapshot = ref.read(ledgerProvider).value;
-      if (snapshot != null) showEntryEditor(context, ref, snapshot);
+      if (snapshot != null) {
+        showEntryEditor(
+          context,
+          ref,
+          snapshot,
+          initialKind: isTransfersPage ? EntryKind.transfer : EntryKind.expense,
+        );
+      }
     }
 
     void search() {
@@ -346,6 +356,7 @@ class LedgerShell extends ConsumerWidget {
             desktop: wide,
             search: search,
             add: add,
+            addLabel: isTransfersPage ? 'Add transfer' : 'Add transaction',
           );
           if (!wide) {
             return Column(
@@ -416,8 +427,9 @@ class _LedgerToolbar extends StatelessWidget {
     required this.desktop,
     required this.search,
     required this.add,
+    required this.addLabel,
   });
-  final String title;
+  final String title, addLabel;
   final bool desktop;
   final VoidCallback search, add;
 
@@ -445,11 +457,11 @@ class _LedgerToolbar extends StatelessWidget {
         FilledButton.icon(
           onPressed: add,
           icon: const Icon(Icons.add_rounded, size: 19),
-          label: const Text('Add transaction'),
+          label: Text(addLabel),
         )
       else
         IconButton.filled(
-          tooltip: 'Add transaction',
+          tooltip: addLabel,
           onPressed: add,
           icon: const Icon(Icons.add_rounded),
         ),
@@ -623,6 +635,7 @@ class _LedgerSidebar extends StatelessWidget {
                     const [
                       Destination.dashboard,
                       Destination.transactions,
+                      Destination.transfers,
                       Destination.accounts,
                       Destination.goals,
                       Destination.subscriptions,
@@ -711,8 +724,8 @@ class _MobileDock extends StatelessWidget {
   static const items = [
     Destination.dashboard,
     Destination.transactions,
+    Destination.transfers,
     Destination.goals,
-    Destination.subscriptions,
     Destination.more,
   ];
 

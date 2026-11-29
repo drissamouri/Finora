@@ -28,16 +28,19 @@ class DashboardPage extends ConsumerWidget {
     }
     final now = DateTime.now();
     final report = snapshot.currencyReport(now);
-    final schedules = ref.watch(recurringProvider).value;
+    final scheduleState = ref.watch(recurringProvider);
+    final schedules = scheduleState.value;
     final remaining = schedules == null
         ? null
-        : projectMonthUnspent(snapshot, schedules, now);
+        : projectMonthEndBalances(snapshot, schedules, now);
     final theme = Theme.of(context);
     final balance = _BalanceCard(snapshot: snapshot, report: report);
     final outlook = _MonthOutlook(
-      currency: snapshot.currency,
+      accounts: snapshot.standaloneAccounts
+          .where((account) => !account.archived)
+          .toList(),
       remaining: remaining,
-      waitingForSchedules: schedules == null,
+      loading: scheduleState.isLoading,
     );
 
     return LayoutBuilder(
@@ -166,8 +169,9 @@ class _BalanceCard extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final opaque = GlassEffects.of(context)?.opaque == true;
     final curve = BorderRadius.circular(GlassShape.card);
-    final primary = dark ? const Color(0xFFF8F4FF) : Colors.white;
-    final secondary = primary.withValues(alpha: .83);
+    final palette = BalancePalette.of(context);
+    final primary = palette.foreground;
+    final secondary = primary.withValues(alpha: .94);
     String amount(int? value) =>
         value == null ? '—' : formatMinor(value, snapshot.currency);
     return DecoratedBox(
@@ -176,9 +180,7 @@ class _BalanceCard extends StatelessWidget {
         boxShadow: [
           if (!opaque)
             BoxShadow(
-              color: (dark ? Colors.black : const Color(0xFF5442AF)).withValues(
-                alpha: dark ? .29 : .26,
-              ),
+              color: palette.shadow.withValues(alpha: dark ? .29 : .26),
               blurRadius: 30,
               spreadRadius: -4,
               offset: const Offset(0, 10),
@@ -193,23 +195,13 @@ class _BalanceCard extends StatelessWidget {
             border: Border.all(
               color: Colors.white.withValues(alpha: dark ? .19 : .48),
             ),
-            color: dark ? const Color(0xFF28252E) : const Color(0xFF5540CE),
+            color: palette.background,
             gradient: opaque
                 ? null
                 : LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: dark
-                        ? const [
-                            Color(0xFF3D3745),
-                            Color(0xFF28262D),
-                            Color(0xFF211F27),
-                          ]
-                        : const [
-                            Color(0xFF4B35CA),
-                            Color(0xFF6550E1),
-                            Color(0xFF7962EA),
-                          ],
+                    colors: palette.gradient,
                   ),
           ),
           child: Stack(
@@ -229,7 +221,7 @@ class _BalanceCard extends StatelessWidget {
                         ),
                         gradient: RadialGradient(
                           colors: [
-                            Colors.white.withValues(alpha: .16),
+                            Colors.white.withValues(alpha: .10),
                             Colors.transparent,
                           ],
                         ),
@@ -268,6 +260,12 @@ class _BalanceCard extends StatelessWidget {
                         style: theme.textTheme.displaySmall?.copyWith(
                           color: primary,
                         ),
+                      ),
+                    ),
+                    Text(
+                      'All account balances combined',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: secondary,
                       ),
                     ),
                     if (report.balanceIssue case final issue?)
@@ -333,27 +331,87 @@ class _BalanceCard extends StatelessWidget {
 
 class _MonthOutlook extends StatelessWidget {
   const _MonthOutlook({
-    required this.currency,
+    required this.accounts,
     required this.remaining,
-    required this.waitingForSchedules,
+    required this.loading,
   });
-  final String currency;
-  final int? remaining;
-  final bool waitingForSchedules;
+
+  final List<LedgerAccount> accounts;
+  final Map<String, int?>? remaining;
+  final bool loading;
+
+  Widget _row(BuildContext context, LedgerAccount account) {
+    final theme = Theme.of(context);
+    final amount = remaining?[account.id];
+    final formatted = amount == null
+        ? 'Unavailable'
+        : formatMinor(amount, account.currency);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(
+              account.name,
+              style: theme.textTheme.labelLarge,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 4,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatted,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: amount != null && amount < 0
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBalances(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('Projected month-end balances'),
+      content: SizedBox(
+        width: 400,
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: accounts.length,
+          separatorBuilder: (_, _) => const Divider(height: 12),
+          itemBuilder: (context, index) => _row(context, accounts[index]),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('Done'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = remaining != null && remaining! < 0
-        ? theme.colorScheme.error
-        : theme.colorScheme.primary;
+    final color = theme.colorScheme.primary;
     return GlassPanel(
       emphasis: true,
       padding: const EdgeInsets.fromLTRB(17, 14, 17, 14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -374,20 +432,31 @@ class _MonthOutlook extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
-            remaining == null ? '—' : formatMinor(remaining!, currency),
-            style: theme.textTheme.headlineSmall?.copyWith(color: color),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            remaining == null && !waitingForSchedules
-                ? 'Some amounts could not be converted.'
-                : 'Projected after spending and goal funding',
+            accounts.isEmpty
+                ? 'Add an account to see its projection.'
+                : remaining != null
+                ? 'Projected month-end balances'
+                : loading
+                ? 'Calculating account balances…'
+                : 'Account projections are unavailable.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (remaining != null && accounts.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            for (final account in accounts.take(3)) _row(context, account),
+            if (accounts.length > 3)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => _showBalances(context),
+                  child: const Text('View all accounts'),
+                ),
+              ),
+          ],
         ],
       ),
     );

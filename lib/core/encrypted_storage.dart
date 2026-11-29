@@ -6,7 +6,7 @@ import 'database.dart';
 
 Future<LedgerDatabase> openEncryptedLedger(File file, String key) async {
   if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
-    throw StateError('The ledger key could not be read.');
+    throw StateError('The key for your Finora data could not be read.');
   }
   final db = LedgerDatabase(
     NativeDatabase.createInBackground(

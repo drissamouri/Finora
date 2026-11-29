@@ -209,7 +209,7 @@ class _GoalSimulatorState extends State<GoalSimulator> {
                     ],
                     const SizedBox(height: 8),
                     const Text(
-                      'This projection assumes fixed contributions and prorated interest. Changes here do not affect your ledger.',
+                      'This projection assumes fixed contributions and prorated interest. Changes here are for the projection only.',
                     ),
                   ],
                 );

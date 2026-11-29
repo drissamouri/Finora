@@ -1,4 +1,5 @@
 """Exercise the installed release APK on the disposable CI emulator."""
+import argparse
 import re
 import subprocess
 import time
@@ -67,17 +68,27 @@ def enter(label, value, field_index):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-keyboard", action="store_true")
+    args = parser.parse_args()
     adb("shell", "svc", "power", "stayon", "true")
     adb("shell", "settings", "put", "global", "device_provisioned", "1")
     adb("shell", "settings", "put", "secure", "user_setup_complete", "1")
     adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
     launch()
     wait_for("Welcome to Finora")
-    enter("First account", "Checking", 0)
-    enter("Opening balance", "5000", 1)
-    tap("Open my ledger")
-    wait_for("5,000.00 MAD")
+    if not args.no_keyboard:
+        enter("First account", "Checking", 0)
+        enter("Opening balance", "5000", 1)
+    tap("Open Finora")
+    expected = "Left this month" if args.no_keyboard else "5,000.00 MAD"
+    wait_for(expected)
     adb("shell", "am", "force-stop", PACKAGE)
     launch()
-    wait_for("5,000.00 MAD")
-    print("The signed installation retained its account balance after force-stop and relaunch.")
+    wait_for(expected)
+    if args.no_keyboard:
+        tap("Transfers")
+        wait_for("Add transfer")
+        print("The installed app reopened after setup and opened Transfers.")
+    else:
+        print("The signed installation retained its account balance after force-stop and relaunch.")

@@ -233,7 +233,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             '$label,${editMinor(amount!, snapshot.currency)},${snapshot.currency},${monthKey(month)}',
         ].join('\r\n');
         final uri = await FilePicker.saveFile(
-          fileName: 'glassledger-report-${monthKey(month)}.csv',
+          fileName: 'finora-report-${monthKey(month)}.csv',
           bytes: Uint8List.fromList(utf8.encode(csv)),
         );
         if (uri != null && context.mounted) {

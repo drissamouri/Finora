@@ -86,9 +86,7 @@ class LedgerBackup {
       }
       _validate(rows);
     } catch (_) {
-      throw const FormatException(
-        'The backup contains invalid ledger records.',
-      );
+      throw const FormatException('The backup contains invalid records.');
     }
     await db.transaction(() async {
       for (final table in descriptors.reversed) {
@@ -337,7 +335,7 @@ Future<Uint8List> _encrypt(String payload, String password) async {
   final cleartext = utf8.encode(payload);
   if (cleartext.length + 48 > maxBackupBytes) {
     throw const FormatException(
-      'The ledger exceeds the current backup size limit.',
+      'Your data exceeds the current backup size limit.',
     );
   }
   final random = Random.secure();

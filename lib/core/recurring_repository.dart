@@ -264,7 +264,7 @@ class RecurringRepository {
     required int monthly,
     required String sourceId,
     DateTime? due,
-    DateTime? nextContribution,
+    DateTime? firstContribution,
   }) => _db.transaction(() async {
     final current = await (_db.select(
       _db.recurringRules,
@@ -286,16 +286,19 @@ class RecurringRepository {
       }
     }
     final today = dayOnly(DateTime.now());
-    final next = nextContribution == null ? null : dayOnly(nextContribution);
-    if (next != null && next.isBefore(today)) {
-      throw ArgumentError('Choose today or a future date.');
-    }
+    final start =
+        firstContribution == null ||
+            dateKey(firstContribution) == current.startOn
+        ? null
+        : dayOnly(firstContribution);
     await ledger.updateGoal(id, name, target, due);
     final changesFunding =
-        next != null ||
+        start != null ||
         monthly != current.minor ||
         sourceId != current.accountId;
-    if (next == null && changesFunding) {
+    if (start != null) {
+      await _retainFundedGoalMonths(ScheduledRule.fromRow(current), start);
+    } else if (changesFunding) {
       final rule = ScheduledRule.fromRow(current);
       final yesterday = DateTime(today.year, today.month, today.day - 1);
       for (final date in rule.schedule.between(
@@ -312,11 +315,39 @@ class RecurringRepository {
         title: Value(name.trim()),
         accountId: Value(sourceId),
         minor: Value(monthly),
-        startOn: next == null ? const Value.absent() : Value(dateKey(next)),
+        startOn: start == null ? const Value.absent() : Value(dateKey(start)),
       ),
     );
     if (changesFunding && current.active) await postDue(today);
   });
+
+  Future<void> _retainFundedGoalMonths(
+    ScheduledRule rule,
+    DateTime start,
+  ) async {
+    final recorded =
+        await (_db.select(_db.recurringOccurrences)..where(
+              (row) => row.ruleId.equals(rule.id) & row.entryId.isNotNull(),
+            ))
+            .get();
+    final schedule = Schedule(
+      start,
+      rule.schedule.cadence,
+      interval: rule.schedule.interval,
+      until: rule.schedule.until,
+    );
+    final fundedMonths = {
+      for (final occurrence in recorded)
+        monthOnly(DateTime.parse(occurrence.postedOn)),
+    };
+    // Changing the scheduled day still leaves already funded months complete.
+    for (final month in fundedMonths) {
+      final end = DateTime(month.year, month.month + 1, 0);
+      for (final date in schedule.between(month, end)) {
+        await _writeOccurrence(rule.id, date, null, ignoreExisting: true);
+      }
+    }
+  }
 
   Future<AccountRow> _goalFundingSource(String id) async {
     final source = await (_db.select(

@@ -127,7 +127,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   if (!MigrateWindowsStorage()) {
     ::MessageBoxW(nullptr,
-                  L"Finora could not move your existing ledger. Close Finora and try again.",
+                  L"Finora could not move your existing data. Close Finora and try again.",
                   L"Finora", MB_OK | MB_ICONERROR);
     ::CoUninitialize();
     return EXIT_FAILURE;

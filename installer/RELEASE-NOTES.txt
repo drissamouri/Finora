@@ -1,4 +1,14 @@
-FINORA 0.5.0
+FINORA 0.6.0
+
+The same Finora features are available on Windows and Android. Android now includes the forecasts, goal editing and progress, subscription deletion, and reset introduced in 0.5.0.
+
+The dashboard shows each active account's projected month-end balance in its own currency. Net worth combines the current balances across accounts in the reporting currency.
+
+Transfers has its own tab. Browse monthly transfer schedules and posted transfers, or add a new transfer. Choose a past first contribution date when setting up or editing a goal with monthly funding.
+
+Finora has a new rising F icon and logo. Mint and Sky blue now recolor the app surfaces, navigation, and charts.
+
+WINDOWS
 
 Windows uses one edge-to-edge Finora window with integrated search and window controls. The window can be resized or snapped and remembers its placement between launches.
 

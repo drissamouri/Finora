@@ -1,16 +1,18 @@
-# Building and delivering GlassLedger
+# Building and delivering Finora
 
 The release workflow runs on GitHub-hosted runners. End users receive installers and do not need a development environment. Keep the repository private unless the owner authorizes publication.
 
 ## GitHub Actions
 
-The workflow checks a push to main and builds the Windows installer. It also builds Android on a push when the repository variable ANDROID_RELEASE_CONFIGURED is set to true. Use **Actions → GlassLedger builds → Run workflow** to select both platforms or build them separately.
+**Finora builds** verifies a push to main and packages the Windows installer. When the repository variable `ANDROID_RELEASE_CONFIGURED` is true, it also packages the signed APK. Use **Actions → Finora builds → Run workflow** to select platforms.
+
+For offline Android signing, use **Finora Android packaging**. It checks the release APK’s version, package label, and ABIs and exports the unsigned payload with its checksums and the Android signing tool. Sign that payload using the existing production identity and verify the resulting certificate. Distribute the signed APK.
 
 The version and Android build number come from pubspec.yaml. Increment both before a new Android release. The jobs verify the Flutter SDK download, use the checked-in dependency lockfile, and run formatting, analysis, unit tests, widget tests, and target integration checks.
 
 The Windows job builds x64 Release, includes the app-local Microsoft C++ runtime, compiles an Inno Setup installer, installs and starts it on a clean runner, and tests uninstallation. The Android job tests production secure storage on an emulator, builds the signed multi-ABI APK, verifies its metadata and signing certificate, and exercises first launch and restart using the installed release APK.
 
-The successful workflow summary links to private artifacts. Open **GlassLedger-Release-0.2.0** for both installers, nontechnical installation instructions, release notes, and actual build evidence. Platform-specific artifacts are uploaded independently after the corresponding platform job succeeds. Downloads require repository access and expire after 30 days. A combined artifact exists only after both platform jobs pass.
+The workflow summary links to private artifacts. Windows and Android outputs are uploaded independently. When both platform jobs succeed, the release workflow also uploads a combined bundle. Artifacts require repository access and expire under their configured retention period.
 
 ## First Android signer and recovery
 

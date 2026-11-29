@@ -30,7 +30,7 @@ class AppLockScreen extends StatelessWidget {
                 AppLockPhase.locked => const EmptyPanel(
                   icon: Icons.lock_outline,
                   title: '${Brand.name} is locked',
-                  detail: 'Return to the app to unlock your ledger.',
+                  detail: 'Return to the app to unlock Finora.',
                 ),
                 AppLockPhase.unavailable => EmptyPanel(
                   icon: Icons.lock_outline,

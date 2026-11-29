@@ -37,6 +37,19 @@ List<SavingsProjection> projectSavings(
 DateTime savingsProjectionDate(DateTime asOf, int months) =>
     DateTime(asOf.year, asOf.month + months + 1, 0);
 
+/// Month-end balances in each account's own currency.
+Map<String, int?> projectMonthEndBalances(
+  LedgerSnapshot snapshot,
+  RecurringState schedules,
+  DateTime asOf,
+) {
+  final end = savingsProjectionDate(asOf, 0);
+  final balances = _projectThroughDates(snapshot, schedules, asOf, [
+    end,
+  ], includeDatedEntries: true).single.balances;
+  return balances.map((id, balance) => MapEntry(id, _reportable(balance)));
+}
+
 int? projectMonthUnspent(
   LedgerSnapshot ledger,
   RecurringState schedules,
@@ -110,14 +123,19 @@ int? projectMonthUnspent(
   );
 }
 
-typedef _SavingsAmounts = ({int? saved, int? unspent});
+typedef _Projection = ({
+  int? saved,
+  int? unspent,
+  Map<String, BigInt> balances,
+});
 
-Iterable<_SavingsAmounts> _projectThroughDates(
+Iterable<_Projection> _projectThroughDates(
   LedgerSnapshot ledger,
   RecurringState schedules,
   DateTime asOf,
   List<DateTime> checkpoints, {
   DateTime? reportFrom,
+  bool includeDatedEntries = false,
 }) sync* {
   if (checkpoints.isEmpty) return;
   final accounts = {
@@ -136,6 +154,29 @@ Iterable<_SavingsAmounts> _projectThroughDates(
           if (!schedules.isPosted(rule, date)) (rule, date),
   ]..sort(compareScheduledOccurrences);
   final balances = accountBalances(ledger.accounts, ledger.entries, now);
+  final futureEntries = includeDatedEntries
+      ? (ledger.entries
+            .where((entry) => dayOnly(entry.date).isAfter(now))
+            .toList()
+          ..sort((left, right) => left.date.compareTo(right.date)))
+      : const <Entry>[];
+  var entryIndex = 0;
+
+  void applyDatedEntries(DateTime through) {
+    while (entryIndex < futureEntries.length &&
+        !dayOnly(futureEntries[entryIndex].date).isAfter(through)) {
+      final entry = futureEntries[entryIndex++];
+      for (final (id, change) in [
+        (entry.accountId, entry.sourceChange),
+        (entry.destinationId, entry.destinationChange),
+      ]) {
+        if (id != null && balances.containsKey(id)) {
+          balances.update(id, (amount) => amount + BigInt.from(change));
+        }
+      }
+    }
+  }
+
   final targets = {for (final goal in ledger.goals) goal.id: goal.target};
   final goalAccounts = _goalAccountIds(schedules);
   final rates = ledger.rates;
@@ -151,6 +192,7 @@ Iterable<_SavingsAmounts> _projectThroughDates(
   for (final through in checkpoints) {
     while (index < dates.length && !dates[index].$2.isAfter(through)) {
       final (rule, date) = dates[index++];
+      applyDatedEntries(date);
       final account = accounts[rule.accountId]!;
       var amount = BigInt.from(rule.minor);
       final goalId = rule.goalId;
@@ -173,7 +215,7 @@ Iterable<_SavingsAmounts> _projectThroughDates(
       }
 
       // Pending transactions before the reporting period affect opening balances.
-      if (date.isBefore(firstReportDay)) continue;
+      if (includeDatedEntries || date.isBefore(firstReportDay)) continue;
       if (goalAccounts.contains(account.id)) {
         funded = addConverted(funded, change, account.currency);
       }
@@ -187,11 +229,13 @@ Iterable<_SavingsAmounts> _projectThroughDates(
         );
       }
     }
+    applyDatedEntries(through);
     yield (
       saved: saved == null ? null : _reportable(saved),
       unspent: saved == null || funded == null
           ? null
           : _reportable(saved - funded),
+      balances: includeDatedEntries ? Map.unmodifiable(balances) : const {},
     );
   }
 }

@@ -87,7 +87,7 @@ class DataPortability extends ConsumerWidget {
         }
         final uri = await FilePicker.saveFile(
           fileName:
-              'glassledger-${dateKey(DateTime.now())}.${json ? 'json' : 'csv'}',
+              'finora-${dateKey(DateTime.now())}.${json ? 'json' : 'csv'}',
           bytes: Uint8List.fromList(utf8.encode(data)),
         );
         if (uri != null && context.mounted) _message(context, 'Export saved.');
@@ -126,7 +126,7 @@ class DataPortability extends ConsumerWidget {
                   try {
                     final source = await FilePicker.pickFile(
                       type: FileType.custom,
-                      allowedExtensions: ['glassledger'],
+                      allowedExtensions: ['finora', 'glassledger'],
                     );
                     if (source == null || !context.mounted) return;
                     final length = await source.length();
@@ -206,7 +206,7 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
       title: source == null
           ? 'Create encrypted backup'
           : 'Restore encrypted backup',
-      action: source == null ? 'Save backup' : 'Restore ledger',
+      action: source == null ? 'Save backup' : 'Restore backup',
       fields: [
         TextField(
           controller: password,
@@ -222,7 +222,7 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
         if (source != null)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Replace the current ledger with this backup'),
+            title: const Text('Replace current data with this backup'),
             value: confirm,
             onChanged: (value) => setState(() => confirm = value ?? false),
           )
@@ -237,15 +237,15 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
         if (source != null) {
           if (!confirm) {
             throw const FormatException(
-              'Confirm that you want to replace the current ledger.',
+              'Confirm that you want to replace your current data.',
             );
           }
           await backup.restore(source, password.text);
-          if (context.mounted) _message(context, 'Ledger restored.');
+          if (context.mounted) _message(context, 'Backup restored.');
         } else {
           final encrypted = await backup.create(password.text);
           final uri = await FilePicker.saveFile(
-            fileName: 'glassledger-${dateKey(DateTime.now())}.glassledger',
+            fileName: 'finora-${dateKey(DateTime.now())}.finora',
             bytes: encrypted,
           );
           if (uri != null && context.mounted) {

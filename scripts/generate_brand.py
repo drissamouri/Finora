@@ -1,35 +1,70 @@
-"""Regenerate the Android and Windows icons from the GlassLedger brand colors."""
+"""Regenerate the Android and Windows icons from the Finora mark."""
 from pathlib import Path
-from PIL import Image, ImageDraw
+from xml.etree import ElementTree
+
+from PIL import Image, ImageColor, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = ROOT / 'android' / 'app' / 'src' / 'main' / 'res'
 DESKTOP = ROOT / 'windows' / 'runner' / 'resources'
+SVG = '{http://www.w3.org/2000/svg}'
+CANVAS = 108
 SIZE = 1024
-asset = Image.new('RGBA', (SIZE, SIZE))
+
+artwork = ElementTree.parse(ROOT / 'assets' / 'brand' / 'finora-mark.svg').getroot()
+mark = artwork.find(f'{SVG}polygon')
+points = mark.attrib['points'].split()
+ink = mark.attrib['fill']
+top, bottom = [
+    stop.attrib['stop-color'] for stop in artwork.iter(f'{SVG}stop')
+]
+radius = int(artwork.find(f'{SVG}rect').attrib['rx'])
+
 background = Image.new('RGBA', (SIZE, SIZE))
-background_pixels = background.load()
+pixels = background.load()
+channels = list(zip(ImageColor.getrgb(top), ImageColor.getrgb(bottom)))
 for y in range(SIZE):
     for x in range(SIZE):
         amount = (x + y) / (2 * (SIZE - 1))
-        color = tuple(round(first + (last - first) * amount)
-                      for first, last in zip((32, 37, 66), (11, 16, 32)))
-        background_pixels[x, y] = (*color, 255)
-outline = Image.new('L', (SIZE, SIZE))
-ImageDraw.Draw(outline).rounded_rectangle((20, 20, 1003, 1003), radius=216, fill=255)
-asset.paste(background, (0, 0), outline)
-drawing = ImageDraw.Draw(asset, 'RGBA')
-drawing.rounded_rectangle((26, 26, 997, 997), radius=211, outline=(139, 131, 237, 150), width=10)
-drawing.polygon([(212, 587), (287, 527), (512, 677), (737, 527), (812, 587), (512, 792)],
-                fill=(108, 103, 190, 255))
-drawing.polygon([(212, 467), (512, 262), (812, 467), (512, 672)], fill=(184, 173, 255, 255))
-drawing.polygon([(212, 467), (512, 262), (812, 467), (512, 601)], fill=(212, 202, 255, 255))
+        pixels[x, y] = (
+            *(round(first + (last - first) * amount) for first, last in channels),
+            255,
+        )
 
-for density, size in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
+mask = Image.new('L', background.size)
+ImageDraw.Draw(mask).rounded_rectangle(
+    (0, 0, SIZE - 1, SIZE - 1), radius=radius * SIZE / CANVAS, fill=255,
+)
+background.putalpha(mask)
+ImageDraw.Draw(background).polygon(
+    [tuple(int(value) * SIZE / CANVAS for value in point.split(','))
+     for point in points],
+    fill=ink,
+)
+
+for density, size in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96),
+                      ('xxhdpi', 144), ('xxxhdpi', 192)):
     target = ANDROID / f'mipmap-{density}' / 'ic_launcher.png'
     target.parent.mkdir(parents=True, exist_ok=True)
-    asset.resize((size, size), Image.Resampling.LANCZOS).save(target)
-DESKTOP.mkdir(parents=True, exist_ok=True)
-asset.resize((256, 256), Image.Resampling.LANCZOS).save(
-    DESKTOP / 'app_icon.ico', sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)])
+    background.resize((size, size), Image.Resampling.LANCZOS).save(target)
 
+desktop_sizes = [(size, size) for size in (16, 24, 32, 48, 64, 128, 256)]
+DESKTOP.mkdir(parents=True, exist_ok=True)
+background.save(DESKTOP / 'app_icon.ico', sizes=desktop_sizes)
+
+drawable = ANDROID / 'drawable'
+drawable.mkdir(parents=True, exist_ok=True)
+(drawable / 'ic_launcher_background.xml').write_text(f'''\
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="{top}" android:endColor="{bottom}" />
+</shape>
+''', encoding='utf-8')
+(drawable / 'ic_launcher_foreground.xml').write_text(f'''\
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="{CANVAS}dp" android:height="{CANVAS}dp"
+    android:viewportWidth="{CANVAS}" android:viewportHeight="{CANVAS}">
+    <path android:fillColor="{ink}" android:pathData="M{'L'.join(points)}Z" />
+</vector>
+''', encoding='utf-8')

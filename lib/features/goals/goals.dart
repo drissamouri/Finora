@@ -211,12 +211,10 @@ class GoalEditor extends ConsumerStatefulWidget {
     required this.accounts,
     this.goal,
     this.funding,
-    this.nextContribution,
   });
   final List<LedgerAccount> accounts;
   final LedgerGoal? goal;
   final ScheduledRule? funding;
-  final DateTime? nextContribution;
   @override
   ConsumerState<GoalEditor> createState() => _GoalEditorState();
 }
@@ -245,8 +243,26 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
               DateTime.now().add(const Duration(days: 35)),
             )
             .first
-      : widget.nextContribution;
+      : widget.funding?.schedule.start;
   late DateTime? due = widget.goal?.due;
+
+  String? get pastFundingNote {
+    final date = start;
+    final funding = widget.funding;
+    if (date == null ||
+        date == funding?.schedule.start ||
+        date.isAfter(dayOnly(DateTime.now()))) {
+      return null;
+    }
+    if (funding?.active == false) {
+      return 'Funding is paused. Past contributions are skipped when you resume.';
+    }
+    const eligibility =
+        'The account needs enough money on each scheduled date and today.';
+    return funding == null
+        ? 'Finora records eligible contributions through today. $eligibility'
+        : 'Finora fills eligible months without a recorded monthly contribution. $eligibility';
+  }
 
   @override
   void dispose() {
@@ -289,14 +305,13 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
           label: 'Monthly contribution',
         ),
         DateField(
-          label: widget.goal == null
-              ? 'First contribution'
-              : 'Next contribution',
+          label: 'First contribution',
           value: start,
           onChanged: (value) {
             if (value != null) setState(() => start = value);
           },
         ),
+        if (pastFundingNote case final note?) Text(note),
       ],
       DateField(
         label: 'Target date (optional)',
@@ -333,7 +348,7 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
           sourceId: sourceId,
           target: target,
           monthly: contribution,
-          nextContribution: start == widget.nextContribution ? null : start,
+          firstContribution: start,
           due: due,
         );
       }
@@ -411,11 +426,6 @@ void showGoalDetails(BuildContext parent, String goalId) {
                     GoalEditor(
                       goal: goal,
                       funding: funding,
-                      nextContribution: funding == null
-                          ? null
-                          : schedules!
-                                .upcomingGoalContributions(funding, now)
-                                .firstOrNull,
                       accounts: [
                         ?source,
                         for (final account in snapshot.accounts)
@@ -474,7 +484,7 @@ void showGoalDetails(BuildContext parent, String goalId) {
                   final confirmed = await confirmAction(
                     context,
                     'Delete ${goal.name}?',
-                    'This permanently deletes the goal and its contribution history and stops monthly funding. Any linked savings account and recorded transfers stay in your ledger.',
+                    'This permanently deletes the goal and its contribution history and stops monthly funding. Any linked savings account and recorded transfers stay in Finora.',
                     'Delete goal',
                     destructive: true,
                   );

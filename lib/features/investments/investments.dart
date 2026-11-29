@@ -86,7 +86,7 @@ class InvestmentsPage extends ConsumerWidget {
                       ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Portfolio valuations are tracked separately from ledger account balances.',
+                      'Portfolio valuations are shown independently of account balances.',
                     ),
                     Align(
                       alignment: Alignment.centerLeft,

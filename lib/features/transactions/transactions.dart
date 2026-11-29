@@ -161,7 +161,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                 ? 'Your activity starts here'
                 : 'No matching transactions',
             detail: snapshot.entries.isEmpty
-                ? 'Record an income, expense, or transfer to start your ledger.'
+                ? 'Record income, an expense, or a transfer to get started.'
                 : 'Try another search or clear the filters.',
             action: snapshot.entries.isEmpty
                 ? FilledButton(
@@ -329,9 +329,15 @@ String entryAmount(Entry entry, String currency) {
 }
 
 class EntryTile extends StatelessWidget {
-  const EntryTile({super.key, required this.entry, required this.snapshot});
+  const EntryTile({
+    super.key,
+    required this.entry,
+    required this.snapshot,
+    this.subtitle,
+  });
   final Entry entry;
   final LedgerSnapshot snapshot;
+  final String? subtitle;
   @override
   Widget build(BuildContext context) {
     final account = snapshot.accounts
@@ -347,8 +353,8 @@ class EntryTile extends StatelessWidget {
       ),
       title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${entry.category ?? entry.kind.label} · ${account.name}',
-        maxLines: 1,
+        subtitle ?? '${entry.category ?? entry.kind.label} · ${account.name}',
+        maxLines: subtitle == null ? 1 : 2,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Text(
@@ -369,7 +375,10 @@ void showEntryEditor(
   EntryKind initialKind = EntryKind.expense,
   String? initialAccount,
 }) {
-  if (entry == null && snapshot.accounts.every((account) => account.archived)) {
+  final minimumAccounts = initialKind == EntryKind.transfer ? 2 : 1;
+  if (entry == null &&
+      snapshot.accounts.where((account) => !account.archived).length <
+          minimumAccounts) {
     showAccountEditor(context, snapshot.currency);
     return;
   }

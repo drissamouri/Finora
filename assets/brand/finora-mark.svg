@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Finora">
+  <defs>
+    <linearGradient id="finora" x2="100%" y2="100%">
+      <stop stop-color="#DAD0FF"/>
+      <stop offset="1" stop-color="#A491FA"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="27" fill="url(#finora)"/>
+  <polygon fill="#24194F" points="29,75 29,46 51,28 74,28 79,33 79,40 56,40 42,52 42,55 68,55 68,68 42,68 42,79 33,79"/>
+</svg>

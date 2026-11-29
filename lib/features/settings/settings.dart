@@ -100,7 +100,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Track what comes in, what goes out, and what you’re saving for. Your ledger is stored on this device and works offline.',
+                      'Track what comes in, what goes out, and what you’re saving for. Finora stores your data on this device and works offline.',
                     ),
                     const SizedBox(height: 22),
                     CurrencyField(
@@ -150,7 +150,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Open my ledger'),
+                          : const Text('Open Finora'),
                     ),
                   ],
                 ),
@@ -188,9 +188,9 @@ class SettingsPage extends ConsumerWidget {
     Future<void> reset() async {
       final confirmed = await confirmAction(
         context,
-        'Reset this ledger?',
-        'This permanently deletes your accounts, transactions, schedules, goals, and ledger settings on this device. Finora will open setup again. Saved backup files and your device PIN are kept.',
-        'Reset ledger',
+        'Reset Finora?',
+        'This permanently deletes your accounts, transactions, schedules, goals, and preferences on this device. Finora will open setup again. Saved backup files and your device PIN are kept.',
+        'Reset Finora',
         destructive: true,
       );
       if (!confirmed || !context.mounted) return;
@@ -251,7 +251,7 @@ class SettingsPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Ledger preferences',
+                'Data preferences',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 13),
@@ -283,8 +283,8 @@ class SettingsPage extends ConsumerWidget {
               Icons.restart_alt_rounded,
               color: Theme.of(context).colorScheme.error,
             ),
-            title: const Text('Reset ledger'),
-            subtitle: const Text('Erase this ledger and return to setup.'),
+            title: const Text('Reset Finora'),
+            subtitle: const Text('Erase your Finora data and return to setup.'),
             onTap: reset,
           ),
         ),

@@ -3,6 +3,9 @@ name: Finora builds
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/screenshots/**'
   workflow_dispatch:
     inputs:
       platforms:

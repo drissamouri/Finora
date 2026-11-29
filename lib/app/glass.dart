@@ -8,8 +8,64 @@ class Brand {
     defaultValue: 'Finora',
   );
   static const accent = Color(0xFF9B8AFF);
-  static const mark = Icons.layers_rounded;
+  static const mint = Color(0xFF80E3CF);
+  static const sky = Color(0xFF94C7FF);
   static const font = 'Manrope';
+}
+
+const _lavenderLight = Color(0xFF5543C9);
+const _lavenderDark = Color(0xFFCEC4FF);
+const _mintLight = Color(0xFF00665B);
+const _skyLight = Color(0xFF1F59A5);
+
+Color _tint(Color base, Color accent, double amount) =>
+    Color.alphaBlend(accent.withValues(alpha: amount), base);
+
+bool _isLavender(Color primary) =>
+    primary == _lavenderLight || primary == _lavenderDark;
+
+class BalancePalette {
+  const BalancePalette._(this.gradient, this.foreground, this.shadow);
+
+  final List<Color> gradient;
+  final Color foreground, shadow;
+  Color get background => gradient[1];
+
+  static BalancePalette of(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final colors = switch (scheme.primary) {
+      Brand.mint => const [
+        Color(0xFF235448),
+        Color(0xFF153C34),
+        Color(0xFF112922),
+      ],
+      _mintLight => const [
+        Color(0xFF16473E),
+        Color(0xFF075A50),
+        Color(0xFF146356),
+      ],
+      Brand.sky => const [
+        Color(0xFF224F75),
+        Color(0xFF193955),
+        Color(0xFF12283D),
+      ],
+      _skyLight => const [
+        Color(0xFF173C70),
+        Color(0xFF174B81),
+        Color(0xFF1C5B91),
+      ],
+      _ =>
+        dark
+            ? const [Color(0xFF3D3745), Color(0xFF28262D), Color(0xFF211F27)]
+            : const [Color(0xFF4B35CA), Color(0xFF5140BE), Color(0xFF5A46C4)],
+    };
+    return BalancePalette._(
+      colors,
+      dark ? const Color(0xFFF8F4FF) : Colors.white,
+      dark ? Colors.black : colors.first,
+    );
+  }
 }
 
 class GlassShape {
@@ -27,14 +83,21 @@ ThemeData ledgerTheme(
   final originalAccent = accent == Brand.accent;
   final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
       .copyWith(
-        primary: dark
-            ? (originalAccent ? const Color(0xFFCEC4FF) : accent)
-            : (originalAccent
-                  ? const Color(0xFF5543C9)
-                  : Color.alphaBlend(const Color(0x990C1534), accent)),
+        primary: switch ((dark, accent)) {
+          (true, Brand.accent) => _lavenderDark,
+          (true, _) => accent,
+          (false, Brand.accent) => _lavenderLight,
+          (false, Brand.mint) => _mintLight,
+          (false, Brand.sky) => _skyLight,
+          _ => _tint(accent, const Color(0xFF0C1534), .60),
+        },
         onPrimary: dark ? const Color(0xFF19112B) : Colors.white,
         secondary: dark ? const Color(0xFFFFAA90) : const Color(0xFF8D4678),
-        surface: dark ? const Color(0xFF222227) : const Color(0xFFF8F6FF),
+        surface: originalAccent
+            ? (dark ? const Color(0xFF222227) : const Color(0xFFF8F6FF))
+            : dark
+            ? _tint(const Color(0xFF1B2024), accent, .08)
+            : _tint(const Color(0xFFFFFFFF), accent, .14),
         onSurface: dark ? const Color(0xFFF5F2FA) : const Color(0xFF201C35),
         onSurfaceVariant: dark
             ? Color(highContrast ? 0xFFECE8F2 : 0xFFADA9B7)
@@ -66,9 +129,11 @@ ThemeData ledgerTheme(
       ? const Color(0xFF323036)
       : Colors.white.withValues(alpha: highContrast ? 1 : .54);
   return base.copyWith(
-    scaffoldBackgroundColor: dark
-        ? const Color(0xFF151517)
-        : const Color(0xFFE8E5F7),
+    scaffoldBackgroundColor: originalAccent
+        ? (dark ? const Color(0xFF151517) : const Color(0xFFE8E5F7))
+        : dark
+        ? _tint(const Color(0xFF121418), accent, .08)
+        : _tint(const Color(0xFFF2F4F8), accent, .27),
     canvasColor: scheme.surface,
     dividerColor: scheme.outline.withValues(alpha: highContrast ? .65 : .21),
     textTheme: base.textTheme.copyWith(
@@ -261,6 +326,7 @@ class LedgerBackdrop extends StatelessWidget {
               painter: _Atmosphere(
                 dark: theme.brightness == Brightness.dark,
                 mobile: mobileAtmosphere && size.maxWidth < 700,
+                accent: theme.colorScheme.primary,
               ),
             ),
           ),
@@ -272,13 +338,31 @@ class LedgerBackdrop extends StatelessWidget {
 }
 
 class _Atmosphere extends CustomPainter {
-  const _Atmosphere({required this.dark, required this.mobile});
+  const _Atmosphere({
+    required this.dark,
+    required this.mobile,
+    required this.accent,
+  });
   final bool dark, mobile;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
-    final colors = dark
+    final lavender = _isLavender(accent);
+    final colors = !lavender
+        ? dark
+              ? [
+                  _tint(const Color(0xFF171A1D), accent, mobile ? .29 : .22),
+                  _tint(const Color(0xFF121417), accent, .08),
+                  _tint(const Color(0xFF181B20), accent, .14),
+                ]
+              : [
+                  _tint(Colors.white, accent, mobile ? .36 : .23),
+                  _tint(const Color(0xFFF9FBFE), accent, .10),
+                  _tint(const Color(0xFFF8FBFE), accent, mobile ? .43 : .27),
+                ]
+        : dark
         ? mobile
               ? const [Color(0xFF34297B), Color(0xFF242044), Color(0xFF171627)]
               : const [Color(0xFF38363A), Color(0xFF121215), Color(0xFF28272B)]
@@ -315,13 +399,17 @@ class _Atmosphere extends CustomPainter {
       .16,
       .02,
       long * .49,
-      dark ? const Color(0x417F6AA2) : const Color(0xA39880EC),
+      lavender
+          ? (dark ? const Color(0x417F6AA2) : const Color(0xA39880EC))
+          : accent.withValues(alpha: dark ? .14 : .28),
     );
     glow(
       .97,
       .09,
       long * .39,
-      dark ? const Color(0x268C7672) : const Color(0xA5FFE4E9),
+      lavender
+          ? (dark ? const Color(0x268C7672) : const Color(0xA5FFE4E9))
+          : Colors.white.withValues(alpha: dark ? .05 : .33),
     );
     glow(
       .51,
@@ -331,9 +419,26 @@ class _Atmosphere extends CustomPainter {
     );
     if (mobile) {
       for (final (x, y, diameter, tint) in [
-        (.89, .18, .33, const Color(0xA2E3DAFF)),
-        (.02, .58, .49, const Color(0x90634BC3)),
-        (.97, .76, .38, const Color(0x805E49BD)),
+        (
+          .89,
+          .18,
+          .33,
+          lavender
+              ? const Color(0xA2E3DAFF)
+              : Colors.white.withValues(alpha: .35),
+        ),
+        (
+          .02,
+          .58,
+          .49,
+          lavender ? const Color(0x90634BC3) : accent.withValues(alpha: .25),
+        ),
+        (
+          .97,
+          .76,
+          .38,
+          lavender ? const Color(0x805E49BD) : accent.withValues(alpha: .18),
+        ),
       ]) {
         final orb = Rect.fromCircle(
           center: Offset(width * x, height * y),
@@ -355,7 +460,9 @@ class _Atmosphere extends CustomPainter {
 
   @override
   bool shouldRepaint(_Atmosphere oldDelegate) =>
-      oldDelegate.dark != dark || oldDelegate.mobile != mobile;
+      oldDelegate.dark != dark ||
+      oldDelegate.mobile != mobile ||
+      oldDelegate.accent != accent;
 }
 
 class GlassPanel extends StatelessWidget {
@@ -380,7 +487,9 @@ class GlassPanel extends StatelessWidget {
       frame ? GlassShape.frame : GlassShape.card,
     );
     final surface = frame
-        ? (dark ? const Color(0xFF18171B) : const Color(0xFFF5F0FD))
+        ? _isLavender(scheme.primary)
+              ? (dark ? const Color(0xFF18171B) : const Color(0xFFF5F0FD))
+              : _tint(scheme.surface, scheme.primary, dark ? .04 : .10)
         : scheme.surface;
     final compact = MediaQuery.sizeOf(context).width < 700;
     final opacity = frame ? (dark ? .73 : .54) : (dark ? .76 : .70);
@@ -458,20 +567,78 @@ class GlassPanel extends StatelessWidget {
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 40});
   final double size;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size * .31),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFD5CCFF), Color(0xFF8B83ED)],
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final (light, dark, ink) = switch (primary) {
+      Brand.mint || _mintLight => (
+        const Color(0xFFCBF6E9),
+        const Color(0xFF76D5BF),
+        const Color(0xFF0E3A31),
       ),
-    ),
-    child: Icon(Brand.mark, color: const Color(0xFF191637), size: size * .56),
-  );
+      Brand.sky || _skyLight => (
+        const Color(0xFFD3ECFF),
+        const Color(0xFF91BCFB),
+        const Color(0xFF142E55),
+      ),
+      _ => (
+        const Color(0xFFDAD0FF),
+        const Color(0xFFA491FA),
+        const Color(0xFF24194F),
+      ),
+    };
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .25),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [light, dark],
+          ),
+        ),
+        child: CustomPaint(painter: _RisingMark(ink)),
+      ),
+    );
+  }
+}
+
+class _RisingMark extends CustomPainter {
+  const _RisingMark(this.ink);
+
+  final Color ink;
+
+  // Coordinates match the Finora launcher artwork on the 108-unit grid.
+  static final _shape = Path()
+    ..addPolygon(const [
+      Offset(29, 75),
+      Offset(29, 46),
+      Offset(51, 28),
+      Offset(74, 28),
+      Offset(79, 33),
+      Offset(79, 40),
+      Offset(56, 40),
+      Offset(42, 52),
+      Offset(42, 55),
+      Offset(68, 55),
+      Offset(68, 68),
+      Offset(42, 68),
+      Offset(42, 79),
+      Offset(33, 79),
+    ], true);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 108, size.height / 108);
+    canvas.drawPath(_shape, Paint()..color = ink);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RisingMark oldDelegate) => oldDelegate.ink != ink;
 }
 
 class EmptyPanel extends StatelessWidget {

@@ -268,7 +268,7 @@ void showAccountDetails(BuildContext context, String accountId) {
                             : 'Archive account?',
                         account.archived
                             ? 'You can post new transactions to this account again.'
-                            : 'Existing transactions and balances remain in the ledger.',
+                            : 'Existing transactions and balances remain in Finora.',
                         account.archived ? 'Restore' : 'Archive',
                       );
                       if (!confirmed || !context.mounted) return;

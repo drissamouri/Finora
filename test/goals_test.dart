@@ -39,6 +39,92 @@ void main() {
 
   tearDown(() => ledger.db.close());
 
+  Future<void> recordOlderIncome(DateTime start) => ledger.saveEntry(
+    Entry(
+      id: 'older-pay',
+      accountId: checkingId,
+      kind: EntryKind.income,
+      minor: 10000,
+      date: DateTime(start.year, start.month, start.day - 1),
+      title: 'Pay',
+    ),
+  );
+
+  test(
+    'an earlier first contribution records due transfers up to the target',
+    () async {
+      final start = DateTime(today.year, today.month - 2, 1);
+      await recordOlderIncome(start);
+      final goalId = await recurring.saveFundedGoal(
+        name: 'Laptop',
+        sourceId: checkingId,
+        target: 11000,
+        monthly: 5000,
+        start: start,
+      );
+      await recurring.postDue(today);
+
+      final snapshot = await ledger.read();
+      final goal = snapshot.goals.singleWhere((item) => item.id == goalId);
+      final transfers =
+          snapshot.entries
+              .where((entry) => entry.destinationId == goal.savingsAccountId)
+              .toList()
+            ..sort((a, b) => a.date.compareTo(b.date));
+      expect(transfers.map((entry) => entry.date), [
+        start,
+        DateTime(today.year, today.month - 1, 1),
+        DateTime(today.year, today.month, 1),
+      ]);
+      expect(transfers.map((entry) => entry.minor), [5000, 5000, 1000]);
+      expect(goal.allocated, 11000);
+    },
+  );
+
+  test('editing the first contribution fills earlier months once', () async {
+    final earlierDay = today.day == 1 ? 2 : 1;
+    final start = DateTime(today.year, today.month - 2, earlierDay);
+    await recordOlderIncome(start);
+    final before = await ledger.read();
+    final goal = before.goals.single;
+    final recorded = before.entries.singleWhere((entry) => entry.goalFunding);
+    await recurring.updateFundedGoal(
+      id: goal.id,
+      name: goal.name,
+      target: goal.target,
+      monthly: 5000,
+      sourceId: checkingId,
+      firstContribution: start,
+      due: goal.due,
+    );
+    await recurring.postDue(today);
+
+    final after = await ledger.read();
+    final transfers = after.entries
+        .where((entry) => entry.goalFunding)
+        .toList();
+    expect(
+      transfers.map((entry) => entry.date),
+      unorderedEquals([
+        start,
+        DateTime(today.year, today.month - 1, earlierDay),
+        today,
+      ]),
+    );
+    expect(
+      transfers.singleWhere((entry) => entry.date == today).id,
+      recorded.id,
+    );
+    expect(after.goals.single.allocated, 15000);
+    final state = await recurring.watch().first;
+    final rule = state.rules.single;
+    expect(rule.schedule.start, start);
+    expect(
+      state.isPosted(rule, DateTime(today.year, today.month, earlierDay)),
+      isTrue,
+    );
+  });
+
   Future<void> withPage(
     WidgetTester tester,
     Widget page,
@@ -118,6 +204,31 @@ void main() {
       final monthly = find.widgetWithText(TextField, 'Monthly contribution');
       await tester.ensureVisible(monthly);
       await tester.enterText(monthly, '75');
+
+      final earlier = DateTime(today.year, today.month - 1, 1);
+      final firstDate = find.textContaining('First contribution ·');
+      expect(
+        find.text('First contribution · ${DateFormat.yMMMd().format(today)}'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(firstDate);
+      await tester.tap(firstDate);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter Date'),
+        DateFormat('MM/dd/yyyy').format(earlier),
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'eligible months without a recorded monthly contribution',
+        ),
+        findsOneWidget,
+      );
+
       final clear = find.byTooltip('Clear date');
       await tester.ensureVisible(clear);
       await tester.tap(clear);
@@ -137,6 +248,7 @@ void main() {
         expect(snapshot.entries.single.minor, 5000);
         expect(funding.minor, 7500);
         expect(funding.accountId, checkingId);
+        expect(funding.schedule.start, earlier);
       });
       expect(find.text('Manage savings account'), findsOneWidget);
     });

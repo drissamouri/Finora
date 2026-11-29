@@ -1,5 +1,19 @@
 # Release notes
 
+## 0.6.0
+
+- Added a Transfers tab with monthly schedules, posted transfers, and transfer creation.
+- Updated Dashboard to show one month-end projection per active account and the combined current net worth.
+- Allowed earlier first contribution dates for funded goals while preserving previously recorded transfers.
+- Updated account and backup wording, introduced the rising F mark, and applied Mint and Sky blue to app surfaces.
+- Delivered the shared improvements from 0.5.0 for Android.
+
+## 0.5.0
+
+- Integrated the Windows title bar, search, and native window controls into the app.
+- Renamed the Windows install directory and executable to Finora and added migration for existing encrypted data.
+- Corrected calendar-month forecasts, added goal editing and progress, and added confirmed subscription deletion and a reset action.
+
 ## 0.2.0
 
 - Added an optional app PIN, persistent retry delay, inactivity lock, and background locking.

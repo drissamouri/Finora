@@ -9,10 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:glassledger/app/app.dart';
 import 'package:glassledger/app/state.dart';
 import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/ledger.dart';
 import 'package:glassledger/core/repository.dart';
 
 import 'app_lock_fakes.dart';
+import 'dashboard_fixture.dart';
 
 Future<void> renderDashboard(
   WidgetTester tester, {
@@ -22,38 +22,7 @@ Future<void> renderDashboard(
 }) async {
   final repository = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
   addTearDown(repository.db.close);
-  await tester.runAsync(() async {
-    await repository.initialize(
-      'MAD',
-      theme,
-      account: 'Checking',
-      opening: 425000,
-    );
-    final cash = (await repository.read()).accounts.single.id;
-    final today = DateTime.now();
-    for (var month = -3; month <= 0; month++) {
-      final date = DateTime(today.year, today.month + month, 1);
-      for (final (category, title, kind, amount) in [
-        ('Income', 'Salary', EntryKind.income, 1260000 + month.abs() * 87000),
-        ('Housing', 'Rent', EntryKind.expense, 385000 + month.abs() * 32000),
-        ('Groceries', 'Weekly groceries', EntryKind.expense, 148000),
-        ('Transport', 'Transit pass', EntryKind.expense, 82400),
-        ('Utilities', 'Electricity', EntryKind.expense, 98600),
-      ]) {
-        await repository.saveEntry(
-          Entry(
-            id: '$month-$category',
-            accountId: cash,
-            kind: kind,
-            minor: amount,
-            date: date,
-            title: title,
-            category: category,
-          ),
-        );
-      }
-    }
-  });
+  await tester.runAsync(() => seedDashboard(repository, theme));
 
   final boundaryKey = GlobalKey();
   await tester.pumpWidget(
@@ -72,6 +41,10 @@ Future<void> renderDashboard(
   await tester.pumpAndSettle();
   expect(find.text('Net worth'), findsOneWidget);
   expect(find.text('Left this month'), findsOneWidget);
+  expect(find.text('38,850.00 MAD'), findsOneWidget);
+  expect(find.text('29,390.00 MAD'), findsOneWidget);
+  expect(find.text('8,400.00 MAD'), findsOneWidget);
+  expect(find.text('1,060.00 MAD'), findsOneWidget);
   expect(find.text('Spending by category'), findsOneWidget);
   expect(tester.takeException(), isNull);
   await beforeCapture?.call();

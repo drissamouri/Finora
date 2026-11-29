@@ -168,7 +168,7 @@ class SubscriptionsPage extends ConsumerWidget {
       context,
       'Delete ${rule.title}?',
       'This removes the payment schedule from Finora. '
-          'Transactions already recorded will stay in your ledger.',
+          'Previously recorded payments stay in Finora.',
       'Delete subscription',
       destructive: true,
     );

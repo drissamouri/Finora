@@ -8,6 +8,66 @@ import 'package:glassledger/core/repository.dart';
 import 'package:glassledger/core/savings_projection.dart';
 
 void main() {
+  test('month-end balances project each account in its own currency', () {
+    final now = DateTime(2026, 11, 15);
+    final snapshot = LedgerSnapshot(
+      const [
+        LedgerAccount('cash', 'Checking', 'MAD', AccountKind.checking, 100000),
+        LedgerAccount('savings', 'Savings', 'EUR', AccountKind.savings, 30000),
+      ],
+      [
+        Entry(
+          id: 'recorded-future',
+          accountId: 'cash',
+          kind: EntryKind.expense,
+          minor: 15000,
+          date: DateTime(2026, 11, 20),
+          title: 'Repairs',
+        ),
+        Entry(
+          id: 'existing',
+          accountId: 'cash',
+          destinationId: 'savings',
+          kind: EntryKind.transfer,
+          minor: 10000,
+          destinationMinor: 1000,
+          date: now,
+          title: 'Savings',
+        ),
+      ],
+      const [],
+      const [],
+      const [],
+      const {'currency': 'MAD'},
+      const [],
+    );
+    final schedules = RecurringState([
+      ScheduledRule(
+        'scheduled',
+        'Monthly transfer',
+        'cash',
+        EntryKind.transfer,
+        20000,
+        Schedule(DateTime(2026, 11, 27), Cadence.monthly),
+        destinationId: 'savings',
+        destinationMinor: 2000,
+        autoPost: true,
+      ),
+      ScheduledRule(
+        'next-month',
+        'Income',
+        'cash',
+        EntryKind.income,
+        1000000,
+        Schedule(DateTime(2026, 12), Cadence.monthly),
+      ),
+    ], const {});
+    expect(projectMonthEndBalances(snapshot, schedules, now), {
+      'cash': 55000,
+      'savings': 33000,
+    });
+  });
+
   test('month-end forecast combines recorded activity and due plans', () {
     final now = DateTime(2026, 11, 15);
     final snapshot = LedgerSnapshot(

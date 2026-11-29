@@ -41,12 +41,12 @@ Future<LedgerDatabase> openSecureLedger({
     final String key;
     if (storedKey != null) {
       if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(storedKey)) {
-        throw StateError('The ledger key could not be read.');
+        throw StateError('The key for your Finora data could not be read.');
       }
       key = storedKey;
     } else {
       if (await file.exists() && await file.length() > 0) {
-        throw StateError('The ledger key is missing.');
+        throw StateError('The key for your Finora data is missing.');
       }
       final random = Random.secure();
       key = List.generate(
