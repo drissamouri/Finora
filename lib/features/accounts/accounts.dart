@@ -17,9 +17,8 @@ class AccountsPage extends ConsumerWidget {
     if (snapshot == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final currencies = {
-      for (final account in snapshot.accounts) account.currency,
-    };
+    final accounts = snapshot.standaloneAccounts;
+    final currencies = {for (final account in accounts) account.currency};
     final balances = {
       for (final currency in currencies)
         ...snapshot.summary(DateTime.now(), currency: currency).balances,
@@ -27,7 +26,7 @@ class AccountsPage extends ConsumerWidget {
     void add() => showAccountEditor(context, snapshot.currency);
     return PageBody(
       children: [
-        if (snapshot.accounts.isEmpty)
+        if (accounts.isEmpty)
           EmptyPanel(
             icon: Icons.account_balance_wallet_outlined,
             title: 'Add your first account',
@@ -48,7 +47,7 @@ class AccountsPage extends ConsumerWidget {
               label: const Text('Add account'),
             ),
           ),
-          for (final account in snapshot.accounts)
+          for (final account in accounts)
             GlassPanel(
               padding: const EdgeInsets.all(6),
               child: ListTile(

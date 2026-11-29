@@ -10,6 +10,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import 'secure_database.dart' show ledgerStorageDirectory;
+
 const _disabledRecord = '{"version":1,"enabled":false}';
 const _defaultTimeout = 5;
 const _maximumFailedAttempts = 9;
@@ -30,7 +32,9 @@ class SecureAppLockStorage implements AppLockStorage {
 
   Future<File> _marker() async {
     final directory = await getApplicationSupportDirectory();
-    return File(path.join(directory.path, 'glassledger', 'app-pin.enrolled'));
+    return File(
+      path.join(directory.path, ledgerStorageDirectory, 'app-pin.enrolled'),
+    );
   }
 
   @override

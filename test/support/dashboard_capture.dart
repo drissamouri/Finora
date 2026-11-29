@@ -18,6 +18,7 @@ Future<void> renderDashboard(
   WidgetTester tester, {
   required String theme,
   File? capture,
+  Future<void> Function()? beforeCapture,
 }) async {
   final repository = LedgerRepository(LedgerDatabase(NativeDatabase.memory()));
   addTearDown(repository.db.close);
@@ -73,6 +74,7 @@ Future<void> renderDashboard(
   expect(find.text('Left this month'), findsOneWidget);
   expect(find.text('Spending by category'), findsOneWidget);
   expect(tester.takeException(), isNull);
+  await beforeCapture?.call();
   if (capture != null) {
     await tester.runAsync(() async {
       final boundary =

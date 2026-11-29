@@ -8,8 +8,12 @@ import 'package:path_provider/path_provider.dart';
 import 'database.dart';
 import 'encrypted_storage.dart';
 
+const ledgerStorageNamespace = 'glassledger';
+String get ledgerStorageDirectory =>
+    Platform.isWindows ? 'finora' : ledgerStorageNamespace;
+
 Future<LedgerDatabase> openSecureLedger({
-  String namespace = 'glassledger',
+  String namespace = ledgerStorageNamespace,
 }) async {
   if (!RegExp(r'^[a-z0-9-]{1,100}$').hasMatch(namespace)) {
     throw ArgumentError.value(
@@ -19,7 +23,12 @@ Future<LedgerDatabase> openSecureLedger({
     );
   }
   final support = await getApplicationSupportDirectory();
-  final directory = Directory(path.join(support.path, namespace));
+  final directory = Directory(
+    path.join(
+      support.path,
+      namespace == ledgerStorageNamespace ? ledgerStorageDirectory : namespace,
+    ),
+  );
   await directory.create(recursive: true);
   final file = File(path.join(directory.path, 'ledger.sqlite'));
   final lock = await File(path.join(directory.path, 'initialization.lock'))

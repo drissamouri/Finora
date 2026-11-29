@@ -113,33 +113,43 @@ class SubscriptionsPage extends ConsumerWidget {
               for (final rule in subscriptions)
                 GlassPanel(
                   padding: const EdgeInsets.all(8),
-                  child: ListTile(
-                    leading: const Icon(Icons.subscriptions_outlined),
-                    title: Text(rule.title),
-                    subtitle: Text(
-                      '${rule.schedule.cadence.label} · ${formatMinor(rule.minor, accounts[rule.accountId]!.currency)}${rule.active ? '' : ' · Paused'}',
-                    ),
-                    trailing: switch (data.nextManualDue(rule, today)) {
-                      final date? => TextButton(
-                        onPressed: () async {
-                          try {
-                            final repository = await ref.read(
-                              recurringRepositoryProvider.future,
-                            );
-                            await repository.post(rule.id, date);
-                          } catch (error) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(userError(error))),
-                              );
-                            }
-                          }
-                        },
-                        child: const Text('Record due'),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.subscriptions_outlined),
+                        title: Text(rule.title),
+                        subtitle: Text(
+                          '${rule.schedule.cadence.label} · ${formatMinor(rule.minor, accounts[rule.accountId]!.currency)}${rule.active ? '' : ' · Paused'}',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Delete ${rule.title}',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _delete(context, ref, rule),
+                        ),
+                        onTap: () => edit(rule),
                       ),
-                      null => const Icon(Icons.chevron_right),
-                    },
-                    onTap: () => edit(rule),
+                      if (data.nextManualDue(rule, today) case final date?)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton(
+                            onPressed: () async {
+                              try {
+                                final repository = await ref.read(
+                                  recurringRepositoryProvider.future,
+                                );
+                                await repository.post(rule.id, date);
+                              } catch (error) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(userError(error))),
+                                  );
+                                }
+                              }
+                            },
+                            child: const Text('Record due'),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
             ],
@@ -147,6 +157,31 @@ class SubscriptionsPage extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    ScheduledRule rule,
+  ) async {
+    final confirmed = await confirmAction(
+      context,
+      'Delete ${rule.title}?',
+      'This removes the payment schedule from Finora. '
+          'Transactions already recorded will stay in your ledger.',
+      'Delete subscription',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      final repository = await ref.read(recurringRepositoryProvider.future);
+      await repository.deleteSubscription(rule.id);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(userError(error))));
+      }
+    }
   }
 }
 

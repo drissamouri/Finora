@@ -16,7 +16,7 @@ $crt = Get-ChildItem -Directory (Join-Path $visualStudio 'VC\Redist\MSVC') |
     Select-Object -First 1
 if (-not $crt) { throw 'The x64 app-local Visual C++ redistributable is missing.' }
 Get-ChildItem -LiteralPath $crt.FullName -File -Filter '*.dll' | Copy-Item -Destination $bundle
-$required = @('glassledger.exe', 'flutter_windows.dll', 'msvcp140.dll', 'vcruntime140.dll',
+$required = @('finora.exe', 'flutter_windows.dll', 'msvcp140.dll', 'vcruntime140.dll',
     'vcruntime140_1.dll', 'data\app.so', 'data\icudtl.dat', 'data\flutter_assets\AssetManifest.bin')
 foreach ($file in $required) {
     if (-not (Test-Path -LiteralPath (Join-Path $bundle $file) -PathType Leaf)) {
@@ -28,14 +28,14 @@ if (-not (Get-ChildItem $bundle -File -Recurse -Filter '*sqlite3mc*.dll')) {
 }
 $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Inno Setup is unavailable.' }
-& $compiler "/DReleaseVersion=$Version" "/DBundleDir=$bundle" "/DReleaseDir=$release" 'installer\GlassLedger.iss'
+& $compiler "/DReleaseVersion=$Version" "/DBundleDir=$bundle" "/DReleaseDir=$release" 'installer\Finora.iss'
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
 $setup = Join-Path $release 'Finora-Setup.exe'
 $installer = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
 if ($installer.ExitCode -ne 0) { throw "Installer exited $($installer.ExitCode)." }
 
-$installed = Join-Path $env:LOCALAPPDATA 'Programs\GlassLedger'
-$executable = Join-Path $installed 'glassledger.exe'
+$installed = Join-Path $env:LOCALAPPDATA 'Programs\Finora'
+$executable = Join-Path $installed 'finora.exe'
 $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Finora.lnk'
 if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { throw 'Start menu shortcut is missing.' }
 foreach ($file in Get-ChildItem -LiteralPath $bundle -Recurse -File) {
@@ -47,7 +47,11 @@ foreach ($file in Get-ChildItem -LiteralPath $bundle -Recurse -File) {
     }
 }
 
-$ledger = Join-Path $env:APPDATA 'GlassLedger\GlassLedger\glassledger\ledger.sqlite'
+$ledger = Join-Path $env:APPDATA 'Finora\Finora\finora\ledger.sqlite'
+$support = Split-Path -Parent (Split-Path -Parent $ledger)
+$legacy = Join-Path $env:APPDATA 'GlassLedger\GlassLedger'
+$storageName = 'flutter_secure_storage.dat'
+$legacyStoreHash = $null
 function Assert-EncryptedLedger {
     if (-not (Test-Path -LiteralPath $ledger -PathType Leaf)) { throw 'Finora did not create its user ledger.' }
     $stream = [IO.File]::Open($ledger, 'Open', 'Read', 'ReadWrite')
@@ -81,6 +85,18 @@ for ($launch = 1; $launch -le 2; $launch++) {
             }
         }
     }
+    if ($launch -eq 1) {
+        $legacyStoreHash = (Get-FileHash -LiteralPath (Join-Path $support $storageName)).Hash
+        if (Test-Path -LiteralPath $legacy) {
+            throw 'The test runner already has a previous Finora ledger.'
+        }
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $legacy)) | Out-Null
+        [IO.Directory]::Move((Split-Path -Parent $ledger), (Join-Path $support 'glassledger'))
+        [IO.Directory]::Move($support, $legacy)
+    } elseif ((Test-Path -LiteralPath $legacy) -or
+        (Get-FileHash -LiteralPath (Join-Path $support $storageName)).Hash -ne $legacyStoreHash) {
+        throw 'The encrypted ledger and its secure settings did not migrate together.'
+    }
 }
 $uninstaller = Start-Process -FilePath (Join-Path $installed 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
 if ($uninstaller.ExitCode -ne 0 -or (Test-Path -LiteralPath $executable) -or (Test-Path -LiteralPath $shortcut)) {
@@ -91,7 +107,7 @@ $signature = (Get-AuthenticodeSignature $setup).Status
 @(
     "Windows $Version", "Runner $env:ImageOS $env:ImageVersion",
     'Windows platform integration test and packaged install, launch twice, encrypted user-storage check, and uninstall passed.',
-    'Installed bundle hashes matched. Uninstall preserved the user ledger.',
+    'Installed bundle hashes matched. The legacy data directory migrated with its secure storage. Uninstall preserved the encrypted ledger.',
     "Installer Authenticode status $signature",
     "Finora-Setup.exe SHA-256 $((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant())"
 ) | Set-Content -LiteralPath (Join-Path $release 'windows-verification.txt') -Encoding utf8

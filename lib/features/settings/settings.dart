@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
@@ -184,6 +185,28 @@ class SettingsPage extends ConsumerWidget {
       }
     }
 
+    Future<void> reset() async {
+      final confirmed = await confirmAction(
+        context,
+        'Reset this ledger?',
+        'This permanently deletes your accounts, transactions, schedules, goals, and ledger settings on this device. Finora will open setup again. Saved backup files and your device PIN are kept.',
+        'Reset ledger',
+        destructive: true,
+      );
+      if (!confirmed || !context.mounted) return;
+      final router = GoRouter.of(context);
+      try {
+        final repository = await ref.read(repositoryProvider.future);
+        await repository.resetLedger();
+        router.go('/');
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(userError(error))));
+        }
+      }
+    }
+
     return PageBody(
       children: [
         GlassPanel(
@@ -253,6 +276,18 @@ class SettingsPage extends ConsumerWidget {
         const CurrencyRates(),
         const AppLockSettings(),
         const DataPortability(),
+        GlassPanel(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.restart_alt_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: const Text('Reset ledger'),
+            subtitle: const Text('Erase this ledger and return to setup.'),
+            onTap: reset,
+          ),
+        ),
         const GlassPanel(
           child: ListTile(
             contentPadding: EdgeInsets.zero,

@@ -47,7 +47,7 @@ class AnalyticsPage extends ConsumerWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Estimates use your scheduled income, expenses, subscriptions, and goal contributions.',
+                'Estimates start next month and use scheduled income, expenses, subscriptions, and goal contributions.',
               ),
               const SizedBox(height: 12),
               schedules.when(

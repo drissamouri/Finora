@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glassledger/app/app.dart';
@@ -51,7 +52,7 @@ void main() {
             cash.id,
             EntryKind.income,
             10000,
-            Schedule(DateTime(today.year, today.month + 1), Cadence.monthly),
+            Schedule(DateTime(today.year, today.month + 2, 0), Cadence.monthly),
           ),
         );
       });
@@ -92,6 +93,14 @@ void main() {
         ),
         findsOneWidget,
       );
+      final chart = tester.widget<LineChart>(
+        find.descendant(of: cashFlow, matching: find.byType(LineChart)),
+      );
+      expect(chart.data.lineBarsData.single.spots.map((point) => point.y), [
+        100,
+        200,
+        300,
+      ]);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

@@ -97,6 +97,146 @@ void main() {
     expect(forecast.last.unspent, -60000);
   });
 
+  test('the next three calendar months include every month-end payment', () {
+    final today = DateTime(2026, 2, 28);
+    final snapshot = LedgerSnapshot(
+      const [LedgerAccount('cash', 'Checking', 'MAD', AccountKind.checking, 0)],
+      [
+        Entry(
+          id: 'february-pay',
+          accountId: 'cash',
+          kind: EntryKind.income,
+          minor: 45000,
+          date: today,
+          title: 'February pay',
+        ),
+      ],
+      const [],
+      const [],
+      const [],
+      const {},
+      const [],
+    );
+    final schedules = RecurringState(
+      [
+        ScheduledRule(
+          'salary',
+          'Salary',
+          'cash',
+          EntryKind.income,
+          45000,
+          Schedule(DateTime(2026, 1, 31), Cadence.monthly),
+        ),
+        ScheduledRule(
+          'subscription',
+          'Subscription',
+          'cash',
+          EntryKind.expense,
+          5000,
+          Schedule(DateTime(2026, 3, 31), Cadence.monthly),
+          subscription: true,
+        ),
+      ],
+      {('salary', '2026-02-28')},
+    );
+
+    final projection = projectSavings(
+      snapshot,
+      schedules,
+      today,
+      months: [1, 2, 3],
+    );
+    expect(projection.map((point) => point.saved), [40000, 80000, 120000]);
+    expect(savingsProjectionDate(today, 3), DateTime(2026, 5, 31));
+  });
+
+  test(
+    'remaining current-month plans affect future goal affordability only',
+    () {
+      final today = DateTime(2026, 12, 15);
+      final payDate = DateTime(2026, 12, 20);
+      final snapshot = LedgerSnapshot(
+        const [
+          LedgerAccount('cash', 'Checking', 'MAD', AccountKind.checking, 1000),
+          LedgerAccount('goal', 'Trip', 'MAD', AccountKind.savings, 0),
+        ],
+        const [],
+        const [],
+        const [],
+        const [LedgerGoal('trip', 'Trip', 'MAD', 2500, 0, null)],
+        const {},
+        const [],
+      );
+      final schedules = RecurringState([
+        ScheduledRule(
+          'pay',
+          'One-time pay',
+          'cash',
+          EntryKind.income,
+          1500,
+          Schedule(payDate, Cadence.monthly, until: payDate),
+        ),
+        ScheduledRule(
+          'trip',
+          'Trip',
+          'cash',
+          EntryKind.transfer,
+          2500,
+          Schedule(DateTime(2027, 1, 2), Cadence.monthly),
+          destinationId: 'goal',
+          goalId: 'trip',
+        ),
+      ], {});
+
+      final january = projectSavings(snapshot, schedules, today).first;
+      expect(january.saved, 0);
+      expect(january.unspent, -2500);
+      expect(projectMonthUnspent(snapshot, schedules, today), 1500);
+    },
+  );
+
+  test('a missing goal exchange rate does not hide before-goal savings', () {
+    final today = DateTime(2026, 2, 15);
+    final nextMonth = DateTime(2026, 3, 1);
+    const snapshot = LedgerSnapshot(
+      [
+        LedgerAccount('cash', 'Checking', 'MAD', AccountKind.checking, 0),
+        LedgerAccount('euro', 'Euro wallet', 'EUR', AccountKind.checking, 1000),
+        LedgerAccount('goal', 'Trip', 'EUR', AccountKind.savings, 0),
+      ],
+      [],
+      [],
+      [],
+      [LedgerGoal('trip', 'Trip', 'EUR', 1000, 0, null)],
+      {},
+      [],
+    );
+    final schedules = RecurringState([
+      ScheduledRule(
+        'pay',
+        'Salary',
+        'cash',
+        EntryKind.income,
+        2000,
+        Schedule(nextMonth, Cadence.monthly),
+      ),
+      ScheduledRule(
+        'trip',
+        'Trip',
+        'euro',
+        EntryKind.transfer,
+        1000,
+        Schedule(nextMonth, Cadence.monthly),
+        destinationId: 'goal',
+        goalId: 'trip',
+      ),
+    ], {});
+
+    final march = projectSavings(snapshot, schedules, today).first;
+    expect(march.saved, 2000);
+    expect(march.unspent, isNull);
+  });
+
   test(
     'deleting a goal stops funding and keeps its savings transactions',
     () async {

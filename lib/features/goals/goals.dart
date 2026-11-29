@@ -8,6 +8,7 @@ import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/planning.dart';
+import '../../core/recurring_repository.dart';
 import '../accounts/accounts.dart';
 import 'goal_simulator.dart';
 
@@ -22,6 +23,16 @@ class GoalsPage extends ConsumerWidget {
     final sources = snapshot.accounts
         .where((item) => item.kind.isCash && !item.archived)
         .toList();
+    final schedules = ref.watch(recurringProvider).value;
+    final fundingByGoal = {
+      for (final rule in schedules?.rules ?? const <ScheduledRule>[])
+        if (rule.goalId != null) rule.goalId!: rule,
+    };
+    final activeAccounts = {
+      for (final account in snapshot.accounts)
+        if (!account.archived) account.id,
+    };
+    final now = DateTime.now();
     void add() {
       if (sources.isEmpty) {
         showAccountEditor(context, snapshot.currency);
@@ -56,6 +67,13 @@ class GoalsPage extends ConsumerWidget {
             GlassPanel(
               child: GoalProgress(
                 goal: goal,
+                completion: _completionText(
+                  goal,
+                  fundingByGoal[goal.id],
+                  schedules,
+                  activeAccounts,
+                  now,
+                ),
                 onTap: () => showGoalDetails(context, goal.id),
               ),
             ),
@@ -66,8 +84,14 @@ class GoalsPage extends ConsumerWidget {
 }
 
 class GoalProgress extends StatelessWidget {
-  const GoalProgress({super.key, required this.goal, this.onTap});
+  const GoalProgress({
+    super.key,
+    required this.goal,
+    this.completion,
+    this.onTap,
+  });
   final LedgerGoal goal;
+  final String? completion;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
@@ -75,7 +99,7 @@ class GoalProgress extends StatelessWidget {
     final weekly = goal.requiredWeekly(DateTime.now());
     final progress = goal.progress.clamp(0.0, 1.0);
     final color = progress == 1 ? positive(context) : theme.colorScheme.primary;
-    final percent = '${(progress * 100).round()}%';
+    final percent = '${(goal.allocated * 100 ~/ goal.target).clamp(0, 100)}%';
     return Row(
       children: [
         Semantics(
@@ -112,7 +136,7 @@ class GoalProgress extends StatelessWidget {
               Text(goal.name, style: theme.textTheme.titleMedium),
               const SizedBox(height: 3),
               Text(
-                '${formatMinor(goal.allocated, goal.currency)} of ${formatMinor(goal.target, goal.currency)}',
+                '${formatMinor(goal.allocated, goal.currency)} of ${formatMinor(goal.target, goal.currency)} ${goal.savingsAccountId == null ? 'allocated' : 'saved'}',
               ),
               Text(
                 goal.remaining == 0
@@ -124,6 +148,7 @@ class GoalProgress extends StatelessWidget {
                       : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (completion != null) Text(completion!),
               if (goal.due != null)
                 Text('Target date · ${DateFormat.yMMMd().format(goal.due!)}'),
               if (weekly != null)
@@ -144,25 +169,90 @@ class GoalProgress extends StatelessWidget {
   }
 }
 
+String? _completionText(
+  LedgerGoal goal,
+  ScheduledRule? funding,
+  RecurringState? schedules,
+  Set<String> activeAccounts,
+  DateTime now,
+) {
+  if (funding == null ||
+      schedules == null ||
+      !funding.autoPost ||
+      funding.minor <= 0 ||
+      goal.remaining == 0) {
+    return null;
+  }
+  if (!funding.active) return 'Monthly funding paused';
+  if (!activeAccounts.contains(funding.accountId) ||
+      !activeAccounts.contains(funding.destinationId)) {
+    return 'Monthly funding needs active accounts';
+  }
+  final contributions = (goal.remaining - 1) ~/ funding.minor + 1;
+  final date = schedules
+      .upcomingGoalContributions(funding, now)
+      .skip(contributions - 1)
+      .firstOrNull;
+  if (date == null) {
+    final count = NumberFormat.decimalPattern().format(contributions);
+    return '$count monthly contributions remaining';
+  }
+  final days = DateTime.utc(
+    date.year,
+    date.month,
+    date.day,
+  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  final time = Intl.plural(
+    days,
+    zero: 'today',
+    one: 'in 1 day',
+    other: 'in $days days',
+  );
+  return 'Estimated completion · ${DateFormat.yMMMd().format(date)} ($time)';
+}
+
 class GoalEditor extends ConsumerStatefulWidget {
-  const GoalEditor({super.key, required this.accounts});
+  const GoalEditor({
+    super.key,
+    required this.accounts,
+    this.goal,
+    this.funding,
+    this.nextContribution,
+  });
   final List<LedgerAccount> accounts;
+  final LedgerGoal? goal;
+  final ScheduledRule? funding;
+  final DateTime? nextContribution;
   @override
   ConsumerState<GoalEditor> createState() => _GoalEditorState();
 }
 
 class _GoalEditorState extends ConsumerState<GoalEditor> {
-  final name = TextEditingController(),
-      amount = TextEditingController(),
-      monthly = TextEditingController();
-  late LedgerAccount source = widget.accounts.first;
-  late DateTime start = Schedule(DateTime.now(), Cadence.monthly)
-      .between(
-        DateTime.now().add(const Duration(days: 1)),
-        DateTime.now().add(const Duration(days: 35)),
-      )
-      .first;
-  DateTime? due;
+  late final name = TextEditingController(text: widget.goal?.name);
+  late final amount = TextEditingController(
+    text: widget.goal == null ? null : editMinor(widget.goal!.target, currency),
+  );
+  late final monthly = TextEditingController(
+    text: widget.funding == null
+        ? null
+        : editMinor(widget.funding!.minor, currency),
+  );
+  late LedgerAccount? source = widget.funding == null
+      ? widget.accounts.firstOrNull
+      : widget.accounts
+            .where((item) => item.id == widget.funding!.accountId)
+            .firstOrNull;
+  String get currency => widget.goal?.currency ?? source!.currency;
+  bool get hasFunding => widget.goal == null || widget.funding != null;
+  late DateTime? start = widget.goal == null
+      ? Schedule(DateTime.now(), Cadence.monthly)
+            .between(
+              DateTime.now().add(const Duration(days: 1)),
+              DateTime.now().add(const Duration(days: 35)),
+            )
+            .first
+      : widget.nextContribution;
+  late DateTime? due = widget.goal?.due;
 
   @override
   void dispose() {
@@ -174,41 +264,46 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: 'New goal',
-    action: 'Create goal',
+    title: widget.goal == null ? 'New goal' : 'Edit goal',
+    action: widget.goal == null ? 'Create goal' : 'Save goal',
     fields: [
       TextField(
         controller: name,
         decoration: const InputDecoration(labelText: 'Goal name'),
       ),
-      ChoiceField(
-        label: 'Take from account',
-        value: source,
-        options: {
-          for (final account in widget.accounts)
-            account: '${account.name} · ${account.currency}',
-        },
-        onChanged: (value) {
-          if (value != null) setState(() => source = value);
-        },
-      ),
+      if (hasFunding)
+        ChoiceField(
+          label: 'Take from account',
+          value: source,
+          options: {
+            for (final account in widget.accounts)
+              account: '${account.name} · ${account.currency}',
+          },
+          onChanged: (value) {
+            if (value != null) setState(() => source = value);
+          },
+        ),
       AmountField(
         controller: amount,
-        currency: source.currency,
+        currency: currency,
         label: 'Target amount',
       ),
-      AmountField(
-        controller: monthly,
-        currency: source.currency,
-        label: 'Monthly contribution',
-      ),
-      DateField(
-        label: 'First contribution',
-        value: start,
-        onChanged: (value) {
-          if (value != null) setState(() => start = value);
-        },
-      ),
+      if (hasFunding) ...[
+        AmountField(
+          controller: monthly,
+          currency: currency,
+          label: 'Monthly contribution',
+        ),
+        DateField(
+          label: widget.goal == null
+              ? 'First contribution'
+              : 'Next contribution',
+          value: start,
+          onChanged: (value) {
+            if (value != null) setState(() => start = value);
+          },
+        ),
+      ],
       DateField(
         label: 'Target date (optional)',
         value: due,
@@ -217,15 +312,37 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
       ),
     ],
     onSave: () async {
+      final target = parseMinor(amount.text, currency);
+      final goal = widget.goal;
+      if (!hasFunding) {
+        final repository = await ref.read(repositoryProvider.future);
+        await repository.updateGoal(goal!.id, name.text, target, due);
+        return;
+      }
+      final sourceId = source?.id;
+      if (sourceId == null) throw ArgumentError('Choose a funding account.');
+      final contribution = parseMinor(monthly.text, currency);
       final repository = await ref.read(recurringRepositoryProvider.future);
-      await repository.saveFundedGoal(
-        name: name.text,
-        sourceId: source.id,
-        target: parseMinor(amount.text, source.currency),
-        monthly: parseMinor(monthly.text, source.currency),
-        start: start,
-        due: due,
-      );
+      if (goal == null) {
+        await repository.saveFundedGoal(
+          name: name.text,
+          sourceId: sourceId,
+          target: target,
+          monthly: contribution,
+          start: start!,
+          due: due,
+        );
+      } else {
+        await repository.updateFundedGoal(
+          id: goal.id,
+          name: name.text,
+          sourceId: sourceId,
+          target: target,
+          monthly: contribution,
+          nextContribution: start == widget.nextContribution ? null : start,
+          due: due,
+        );
+      }
     },
   );
 }
@@ -256,8 +373,9 @@ void showGoalDetails(BuildContext parent, String goalId) {
             .where((account) => account.id == funding?.accountId)
             .firstOrNull;
         final savings = snapshot.accounts
-            .where((account) => account.id == funding?.destinationId)
+            .where((account) => account.id == goal.savingsAccountId)
             .firstOrNull;
+        final now = DateTime.now();
         return SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
@@ -272,11 +390,19 @@ void showGoalDetails(BuildContext parent, String goalId) {
                   icon: const Icon(Icons.close),
                 ),
               ),
-              GoalProgress(goal: goal),
+              GoalProgress(
+                goal: goal,
+                completion: _completionText(goal, funding, schedules, {
+                  if (source != null && !source.archived) source.id,
+                  if (savings != null && !savings.archived) savings.id,
+                }, now),
+              ),
               const SizedBox(height: 12),
               Text(
                 funding == null
-                    ? 'Allocations reserve money for this goal.'
+                    ? goal.savingsAccountId == null
+                          ? 'Allocations reserve money for this goal.'
+                          : 'Loading monthly funding…'
                     : '${formatMinor(funding.minor, goal.currency)} monthly from ${source?.name ?? 'the selected account'}.',
               ),
               if (funding != null)
@@ -284,6 +410,33 @@ void showGoalDetails(BuildContext parent, String goalId) {
                   'Finora skips a contribution if the account lacks funds.',
                 ),
               const SizedBox(height: 12),
+              if (funding != null || goal.savingsAccountId == null)
+                OutlinedButton.icon(
+                  onPressed: () => showEditor<bool>(
+                    context,
+                    GoalEditor(
+                      goal: goal,
+                      funding: funding,
+                      nextContribution: funding == null
+                          ? null
+                          : schedules!
+                                .upcomingGoalContributions(funding, now)
+                                .firstOrNull,
+                      accounts: [
+                        ?source,
+                        for (final account in snapshot.accounts)
+                          if (account.id != source?.id &&
+                              account.id != goal.savingsAccountId &&
+                              !account.archived &&
+                              account.kind.isCash &&
+                              account.currency == goal.currency)
+                            account,
+                      ],
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit goal'),
+                ),
               if (funding != null)
                 FilledButton.tonal(
                   onPressed: () async {
@@ -301,7 +454,7 @@ void showGoalDetails(BuildContext parent, String goalId) {
                         : 'Resume monthly funding',
                   ),
                 )
-              else if (schedules != null)
+              else if (goal.savingsAccountId == null)
                 FilledButton.tonal(
                   onPressed: () =>
                       showEditor<bool>(context, ContributionEditor(goal: goal)),
@@ -362,7 +515,13 @@ void showGoalDetails(BuildContext parent, String goalId) {
                 for (final item in history)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(item.minor > 0 ? 'Allocation' : 'Withdrawal'),
+                    title: Text(
+                      item.minor < 0
+                          ? 'Withdrawal'
+                          : goal.savingsAccountId == null
+                          ? 'Allocation'
+                          : 'Contribution',
+                    ),
                     subtitle: Text(
                       DateFormat.yMMMd().format(DateTime.parse(item.postedOn)),
                     ),

@@ -2,8 +2,10 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 #include <sddl.h>
+#include <shlobj.h>
 
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -53,6 +55,45 @@ int ReportInstanceCheckFailure() {
   return EXIT_FAILURE;
 }
 
+// The previous executable metadata chose the old app support directory.
+// Move the entire directory so the DPAPI state and the encrypted ledger stay
+// together. A same-volume rename can be retried if an upgrade is interrupted.
+bool MigrateWindowsStorage() {
+  PWSTR roaming = nullptr;
+  if (FAILED(::SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_DEFAULT,
+                                     nullptr, &roaming))) {
+    return false;
+  }
+  const auto free_path = [](wchar_t* value) { ::CoTaskMemFree(value); };
+  const std::unique_ptr<wchar_t, decltype(free_path)> profile(roaming, free_path);
+  const std::filesystem::path root(profile.get());
+  const auto legacy = root / L"GlassLedger" / L"GlassLedger";
+  const auto current = root / L"Finora" / L"Finora";
+  std::error_code error;
+  const bool has_legacy = std::filesystem::exists(legacy, error);
+  if (error) return false;
+  const bool has_current = std::filesystem::exists(current, error);
+  if (error) return false;
+  if (has_legacy && !has_current) {
+    std::filesystem::create_directories(current.parent_path(), error);
+    if (error) return false;
+    std::filesystem::rename(legacy, current, error);
+    if (error) return false;
+  } else if (has_legacy && has_current) {
+    const bool current_has_ledger =
+        std::filesystem::exists(current / L"finora" / L"ledger.sqlite", error);
+    if (error || !current_has_ledger) return false;
+  }
+  const auto legacy_ledger = current / L"glassledger";
+  const bool has_legacy_ledger = std::filesystem::exists(legacy_ledger, error);
+  if (error) return false;
+  if (has_legacy_ledger) {
+    std::filesystem::rename(legacy_ledger, current / L"finora", error);
+    if (error) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -84,6 +125,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  if (!MigrateWindowsStorage()) {
+    ::MessageBoxW(nullptr,
+                  L"Finora could not move your existing ledger. Close Finora and try again.",
+                  L"Finora", MB_OK | MB_ICONERROR);
+    ::CoUninitialize();
+    return EXIT_FAILURE;
+  }
 
   flutter::DartProject project(L"data");
 

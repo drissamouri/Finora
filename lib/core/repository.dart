@@ -48,6 +48,11 @@ class LedgerSnapshot {
   String get currency => preferences['currency'] ?? 'MAD';
   bool get initialized => preferences['initialized'] == 'true';
 
+  Iterable<LedgerAccount> get standaloneAccounts {
+    final goalSavings = {for (final goal in goals) goal.savingsAccountId};
+    return accounts.where((account) => !goalSavings.contains(account.id));
+  }
+
   LedgerSummary summary(DateTime now, {String? currency}) =>
       LedgerSummary.calculate(
         accounts,
@@ -162,6 +167,7 @@ class LedgerRepository {
     final funding = await (db.select(
       db.recurringRules,
     )..where((rule) => rule.goalId.isNotNull())).get();
+    final fundingByGoal = {for (final rule in funding) rule.goalId!: rule};
     final fundingIds = funding.map((rule) => rule.id).toList();
     final protectedEntries = fundingIds.isEmpty
         ? const <String?>{}
@@ -191,7 +197,7 @@ class LedgerRepository {
         .toList();
     if (funding.isNotEmpty) {
       final balances = accountBalances(accounts, entries, DateTime.now());
-      for (final rule in funding) {
+      for (final rule in fundingByGoal.values) {
         final balance = balances[rule.destinationId] ?? BigInt.zero;
         allocated[rule.goalId!] = balance.isNegative
             ? 0
@@ -226,6 +232,7 @@ class LedgerRepository {
               row.target,
               allocated[row.id] ?? 0,
               row.due == null ? null : DateTime.parse(row.due!),
+              savingsAccountId: fundingByGoal[row.id]?.destinationId,
             ),
           )
           .toList(),
@@ -312,6 +319,23 @@ class LedgerRepository {
       await savePreference('initialized', 'true');
     });
   }
+
+  Future<void> resetLedger() => db.transaction(() async {
+    await db.delete(db.recurringOccurrences).go();
+    await db.delete(db.recurringRules).go();
+    await db.delete(db.goalContributions).go();
+    await db.delete(db.goals).go();
+    await db.delete(db.entrySplits).go();
+    await db.delete(db.entries).go();
+    await db.delete(db.budgets).go();
+    await db.delete(db.accounts).go();
+    await db.delete(db.categories).go();
+    await db.delete(db.valuations).go();
+    await db.delete(db.holdings).go();
+    await db.delete(db.exchangeRatesTable).go();
+    await db.delete(db.auditEntries).go();
+    await db.delete(db.preferences).go();
+  });
 
   Future<String> addAccount(
     String name,
@@ -656,9 +680,7 @@ class LedgerRepository {
     DateTime? due,
   ) async {
     _requireCurrency(currency);
-    if (target <= 0 || target > maxMinor) {
-      throw ArgumentError('Enter a positive savings target.');
-    }
+    _validateGoalTarget(target);
     final id = newId.v4();
     await db
         .into(db.goals)
@@ -673,6 +695,30 @@ class LedgerRepository {
           ),
         );
     return id;
+  }
+
+  Future<void> updateGoal(
+    String id,
+    String name,
+    int target,
+    DateTime? due,
+  ) async {
+    _validateGoalTarget(target);
+    final updated =
+        await (db.update(db.goals)..where((row) => row.id.equals(id))).write(
+          GoalsCompanion(
+            name: Value(_name(name)),
+            target: Value(target),
+            due: Value(due == null ? null : dateKey(due)),
+          ),
+        );
+    if (updated == 0) throw ArgumentError('This goal no longer exists.');
+  }
+
+  static void _validateGoalTarget(int target) {
+    if (target <= 0 || target > maxMinor) {
+      throw ArgumentError('Enter a positive savings target.');
+    }
   }
 
   Future<void> deleteGoal(String id) => db.transaction(() async {

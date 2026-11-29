@@ -123,7 +123,7 @@ class DashboardPage extends ConsumerWidget {
               child: SizedBox(
                 width: (size.maxWidth - (desktop ? 40 : 30)).clamp(
                   280.0,
-                  1320.0,
+                  double.infinity,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -679,13 +679,15 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
     final currency = snapshot.currency;
     final theme = Theme.of(context);
     final schedules = ref.watch(recurringProvider);
+    final start = DateTime(today.year, today.month + 1);
     final dates = [
       for (var month = 1; month <= months; month++)
         savingsProjectionDate(today, month),
     ];
+    final dateFormat = DateFormat.yMMMd();
     return [
       Text(
-        'Projected savings · through ${DateFormat.yMMMd().format(dates.last)}',
+        'Projected savings before goal funding · ${dateFormat.format(start)} – ${dateFormat.format(dates.last)}',
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 14),
@@ -700,31 +702,34 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
             months: [for (var month = 1; month <= months; month++) month],
           );
           final total = forecast.last;
-          if (total.saved == null ||
-              total.unspent == null ||
-              forecast.any((point) => point.saved == null)) {
-            return const Text(
-              'A projected total is unavailable. Check your exchange rates.',
-            );
-          }
+          final canPlot = forecast.every((point) => point.saved != null);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                formatMinor(total.saved!, currency),
-                style: theme.textTheme.titleLarge,
-              ),
-              Text(
-                '${formatMinor(total.unspent!, currency)} unspent after goal funding',
-              ),
-              const SizedBox(height: 12),
-              _CashFlowPlot(
-                values: [for (final point in forecast) point.saved!],
-                currency: currency,
-                description: 'Cumulative projected savings',
-                axisLabel: (index) => DateFormat.MMM().format(dates[index]),
-                tooltip: (index) => DateFormat.yMMMd().format(dates[index]),
-              ),
+              if (total.saved case final saved?)
+                Text(
+                  formatMinor(saved, currency),
+                  style: theme.textTheme.titleLarge,
+                ),
+              if (total.unspent case final unspent?)
+                Text(
+                  '${formatMinor(unspent, currency)} unspent after goal funding',
+                ),
+              if (canPlot) ...[
+                const SizedBox(height: 12),
+                _CashFlowPlot(
+                  values: [for (final point in forecast) point.saved!],
+                  currency: currency,
+                  description:
+                      'Cumulative projected savings before goal funding',
+                  axisLabel: (index) => DateFormat.MMM().format(dates[index]),
+                  tooltip: (index) => dateFormat.format(dates[index]),
+                ),
+              ],
+              if (!canPlot || total.unspent == null)
+                const Text(
+                  'Some projected amounts are unavailable. Check exchange rates and amounts.',
+                ),
               const Text('Based on scheduled transactions.'),
             ],
           );

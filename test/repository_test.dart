@@ -7,6 +7,46 @@ import 'package:glassledger/core/ledger.dart';
 import 'package:glassledger/core/repository.dart';
 
 void main() {
+  test('reset clears the ledger and allows first-run setup again', () async {
+    final repository = LedgerRepository(
+      LedgerDatabase(NativeDatabase.memory()),
+    );
+    addTearDown(repository.db.close);
+    await repository.initialize('MAD', 'light', account: 'Old account');
+    final account = (await repository.read()).accounts.single;
+    final date = DateTime(2026, 11, 15);
+    await repository.saveEntry(
+      Entry(
+        id: 'old-entry',
+        accountId: account.id,
+        kind: EntryKind.expense,
+        minor: 1000,
+        date: date,
+        title: 'Groceries',
+        category: 'Groceries',
+      ),
+    );
+    await repository.saveBudget('MAD', 'Groceries', date, 5000);
+    await repository.addGoal('Old goal', 'MAD', 10000, null);
+    await repository.resetLedger();
+    final fresh = await repository.read();
+    expect(fresh.initialized, isFalse);
+    expect(fresh.accounts, isEmpty);
+    expect(fresh.entries, isEmpty);
+    expect(fresh.goals, isEmpty);
+    expect(fresh.budgets, isEmpty);
+    expect(fresh.preferences, isEmpty);
+    expect(
+      await repository.db.select(repository.db.auditEntries).get(),
+      isEmpty,
+    );
+    await repository.initialize('EUR', 'dark', account: 'New account');
+    final initialized = await repository.read();
+    expect(initialized.currency, 'EUR');
+    expect(initialized.accounts.single.name, 'New account');
+    expect(initialized.initialized, isTrue);
+  });
+
   test(
     'posted balances and goal allocations survive a database reopen',
     () async {

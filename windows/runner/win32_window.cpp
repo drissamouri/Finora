@@ -1,7 +1,10 @@
 #include "win32_window.h"
 
+#include <algorithm>
+#include <commctrl.h>
 #include <dwmapi.h>
 #include <flutter_windows.h>
+#include <windowsx.h>
 
 #include "resource.h"
 
@@ -17,6 +20,15 @@ namespace {
 #endif
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+constexpr UINT_PTR kFlutterChildSubclass = 1;
+constexpr int kCaptionHeight = 46;
+constexpr int kCaptionButtonWidth = 46;
+constexpr int kCaptionButtonHeight = 34;
+constexpr int kCaptionRightPadding = 10;
+constexpr int kSearchLeft = 128;
+constexpr int kSearchRight = 328;
+constexpr wchar_t kWindowPlacementKey[] = L"Software\\Finora";
+constexpr wchar_t kWindowPlacementValue[] = L"WindowPlacement";
 
 /// Registry key for app theme preference.
 ///
@@ -34,7 +46,7 @@ using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 // Scale helper to convert logical scaler values to physical using passed in
 // scale factor
 int Scale(int source, double scale_factor) {
-  return static_cast<int>(source * scale_factor);
+  return static_cast<int>(source * scale_factor + 0.5);
 }
 
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
@@ -91,7 +103,7 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     WNDCLASS window_class{};
     window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
     window_class.lpszClassName = kWindowClassName;
-    window_class.style = CS_HREDRAW | CS_VREDRAW;
+    window_class.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
     window_class.hInstance = GetModuleHandle(nullptr);
@@ -133,24 +145,106 @@ bool Win32Window::Create(const std::wstring& title,
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
+  MONITORINFO work_area{};
+  work_area.cbSize = sizeof(work_area);
+  int x = Scale(origin.x, scale_factor);
+  int y = Scale(origin.y, scale_factor);
+  int width = Scale(size.width, scale_factor);
+  int height = Scale(size.height, scale_factor);
+  if (GetMonitorInfo(monitor, &work_area)) {
+    const RECT& work = work_area.rcWork;
+    width = std::min(width, static_cast<int>(work.right - work.left));
+    height = std::min(height, static_cast<int>(work.bottom - work.top));
+    x = work.left + (work.right - work.left - width) / 2;
+    y = work.top + (work.bottom - work.top - height) / 2;
+  }
 
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      x, y, width, height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
     return false;
   }
 
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                   SWP_NOACTIVATE);
   UpdateTheme(window);
 
   return OnCreate();
 }
 
 bool Win32Window::Show() {
+  WINDOWPLACEMENT placement{};
+  placement.length = sizeof(placement);
+  DWORD bytes = sizeof(placement);
+  if (RegGetValue(HKEY_CURRENT_USER, kWindowPlacementKey, kWindowPlacementValue,
+                  RRF_RT_REG_BINARY, nullptr, &placement, &bytes) == ERROR_SUCCESS &&
+      bytes == sizeof(placement) && placement.length == sizeof(placement) &&
+      placement.rcNormalPosition.right > placement.rcNormalPosition.left &&
+      placement.rcNormalPosition.bottom > placement.rcNormalPosition.top) {
+    placement.flags = 0;
+    if (placement.showCmd != SW_SHOWMAXIMIZED) placement.showCmd = SW_SHOWNORMAL;
+    // Windows adjusts the restored placement if the old monitor is gone.
+    if (SetWindowPlacement(window_handle_, &placement)) return true;
+  }
   return ShowWindow(window_handle_, SW_SHOWNORMAL);
+}
+
+LRESULT Win32Window::HitTest(HWND window, LPARAM screen_point) {
+  POINT point = {GET_X_LPARAM(screen_point), GET_Y_LPARAM(screen_point)};
+  ScreenToClient(window, &point);
+  RECT client{};
+  GetClientRect(window, &client);
+  const UINT dpi = GetDpiForWindow(window);
+  if (!IsZoomed(window)) {
+    const int border = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+    const int x = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + border;
+    const int y = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + border;
+    const bool left = point.x < x;
+    const bool right = point.x >= client.right - x;
+    if (point.y < y) return left ? HTTOPLEFT : right ? HTTOPRIGHT : HTTOP;
+    if (point.y >= client.bottom - y) {
+      return left ? HTBOTTOMLEFT : right ? HTBOTTOMRIGHT : HTBOTTOM;
+    }
+    if (left) return HTLEFT;
+    if (right) return HTRIGHT;
+  }
+
+  const double scale = dpi / 96.0;
+  const int right = client.right - Scale(kCaptionRightPadding, scale);
+  const int button_top = Scale((kCaptionHeight - kCaptionButtonHeight) / 2, scale);
+  const int button_bottom = Scale((kCaptionHeight + kCaptionButtonHeight) / 2, scale);
+  if (point.y >= button_top && point.y < button_bottom &&
+      point.x >= right - Scale(2 * kCaptionButtonWidth, scale) &&
+      point.x < right - Scale(kCaptionButtonWidth, scale)) {
+    return HTMAXBUTTON;
+  }
+  if (point.y >= 0 && point.y < Scale(kCaptionHeight, scale) &&
+      point.x < right - Scale(3 * kCaptionButtonWidth, scale)) {
+    if (point.x >= Scale(kSearchLeft, scale) &&
+        point.x < Scale(kSearchRight, scale)) {
+      return HTCLIENT;
+    }
+    return HTCAPTION;
+  }
+  return HTCLIENT;
+}
+
+LRESULT CALLBACK Win32Window::ChildWindowProc(HWND window, UINT message,
+                                               WPARAM wparam, LPARAM lparam,
+                                               UINT_PTR subclass_id,
+                                               DWORD_PTR parent) {
+  if (message == WM_NCHITTEST &&
+      HitTest(reinterpret_cast<HWND>(parent), lparam) != HTCLIENT) {
+    return HTTRANSPARENT;
+  }
+  if (message == WM_NCDESTROY) {
+    RemoveWindowSubclass(window, ChildWindowProc, subclass_id);
+  }
+  return DefSubclassProc(window, message, wparam, lparam);
 }
 
 // static
@@ -179,6 +273,50 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_NCCALCSIZE: {
+      if (wparam == TRUE && IsZoomed(hwnd)) {
+        auto* frame = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        if (GetMonitorInfo(MonitorFromRect(&frame->rgrc[0],
+                                           MONITOR_DEFAULTTONEAREST),
+                           &monitor)) {
+          frame->rgrc[0] = monitor.rcWork;
+        }
+      }
+      return 0;
+    }
+    case WM_NCHITTEST:
+      return HitTest(hwnd, lparam);
+    case WM_NCLBUTTONDOWN:
+      if (wparam == HTMAXBUTTON) {
+        PostMessage(hwnd, WM_SYSCOMMAND, IsZoomed(hwnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
+        return 0;
+      }
+      break;
+    case WM_NCLBUTTONDBLCLK:
+      if (wparam == HTCAPTION) {
+        PostMessage(hwnd, WM_SYSCOMMAND, IsZoomed(hwnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
+        return 0;
+      }
+      break;
+    case WM_CLOSE: {
+      WINDOWPLACEMENT placement{};
+      placement.length = sizeof(placement);
+      if (GetWindowPlacement(hwnd, &placement)) {
+        RegSetKeyValue(HKEY_CURRENT_USER, kWindowPlacementKey,
+                       kWindowPlacementValue, REG_BINARY, &placement,
+                       sizeof(placement));
+      }
+      break;
+    }
+    case WM_GETMINMAXINFO: {
+      const double scale = GetDpiForWindow(hwnd) / 96.0;
+      auto* size = reinterpret_cast<MINMAXINFO*>(lparam);
+      size->ptMinTrackSize.x = Scale(500, scale);
+      size->ptMinTrackSize.y = Scale(500, scale);
+      return 0;
+    }
     case WM_DESTROY:
       window_handle_ = nullptr;
       Destroy();
@@ -241,6 +379,8 @@ Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {
 void Win32Window::SetChildContent(HWND content) {
   child_content_ = content;
   SetParent(content, window_handle_);
+  SetWindowSubclass(content, ChildWindowProc, kFlutterChildSubclass,
+                    reinterpret_cast<DWORD_PTR>(window_handle_));
   RECT frame = GetClientArea();
 
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,

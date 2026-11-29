@@ -1,13 +1,13 @@
-FINORA 0.4.0
+FINORA 0.5.0
 
-Finora has a new Liquid Glass interface. Windows offers lavender light and charcoal dark appearances, with a floating sidebar. Android has a violet backdrop, a compact dashboard, and floating bottom navigation. Cards, charts, forms, and dialogs share the new design.
+Windows uses one edge-to-edge Finora window with integrated search and window controls. The window can be resized or snapped and remembers its placement between launches.
 
-Find Budgets and Financial planner in Analytics under Planning tools.
+Setup installs the Windows executable as finora.exe in Programs\Finora. Finora migrates the previous Windows ledger and secure storage when it opens.
 
-The dashboard now shows projected money left through the end of this month and a spending ring by category. Both fit on the dashboard without scrolling.
+Cash flow forecasts now cover full future calendar months and include month-end payments. The dashboard covers the remainder of the current month.
 
-In Analytics, choose Next 3 months, Next 6 months, or Next 12 months in Cash flow to see projected savings from your scheduled transactions. Shorter and custom ranges show history.
+You can delete a subscription while keeping posted payments. Goals can be edited and show actual funding progress and an estimated completion date. Their linked savings accounts are managed from Goals.
 
-Account and goal details now have a Delete action that asks for confirmation. Deleting an account also removes its transactions and schedules. Deleting a goal stops its funding and keeps its savings account and past ledger transfers.
+Settings includes Reset ledger. Confirmation erases the ledger and returns to first-run setup. Saved backup files and the device PIN stay available.
 
 The Windows installer is unsigned. The Android APK uses the same release signing identity as previous versions. See BUILD-VERIFICATION.txt for the checks performed.

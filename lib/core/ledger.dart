@@ -285,9 +285,11 @@ class LedgerGoal {
     this.currency,
     this.target,
     this.allocated,
-    this.due,
-  );
+    this.due, {
+    this.savingsAccountId,
+  });
   final String id, name, currency;
+  final String? savingsAccountId;
   final int target, allocated;
   final DateTime? due;
   int get remaining => (target - allocated).clamp(0, target);

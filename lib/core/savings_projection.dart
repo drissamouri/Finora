@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'currency_reporting.dart';
 import 'ledger.dart';
 import 'money.dart';
@@ -14,6 +12,7 @@ class SavingsProjection {
   final int? saved, unspent;
 }
 
+/// Totals for the next complete calendar months, starting next month.
 List<SavingsProjection> projectSavings(
   LedgerSnapshot ledger,
   RecurringState schedules,
@@ -23,7 +22,7 @@ List<SavingsProjection> projectSavings(
   final ordered = months.toSet().toList()..sort();
   final amounts = _projectThroughDates(ledger, schedules, asOf, [
     for (final month in ordered) savingsProjectionDate(asOf, month),
-  ]);
+  ], reportFrom: DateTime(asOf.year, asOf.month + 1));
   final byMonth = {
     for (final (index, amount) in amounts.indexed)
       ordered[index]: SavingsProjection(
@@ -35,11 +34,8 @@ List<SavingsProjection> projectSavings(
   return [for (final month in months) byMonth[month]!];
 }
 
-DateTime savingsProjectionDate(DateTime start, int months) => DateTime(
-  start.year,
-  start.month + months,
-  math.min(start.day, DateTime(start.year, start.month + months + 1, 0).day),
-);
+DateTime savingsProjectionDate(DateTime asOf, int months) =>
+    DateTime(asOf.year, asOf.month + months + 1, 0);
 
 int? projectMonthUnspent(
   LedgerSnapshot ledger,
@@ -60,7 +56,7 @@ int? projectMonthUnspent(
   );
   final future = _projectThroughDates(ledger, schedules, today, [
     end,
-  ], includeToday: true).single.unspent;
+  ]).single.unspent;
   if (activity == null || future == null) return null;
 
   final goalAccounts = _goalAccountIds(schedules);
@@ -121,7 +117,7 @@ Iterable<_SavingsAmounts> _projectThroughDates(
   RecurringState schedules,
   DateTime asOf,
   List<DateTime> checkpoints, {
-  bool includeToday = false,
+  DateTime? reportFrom,
 }) sync* {
   if (checkpoints.isEmpty) return;
   final accounts = {
@@ -129,33 +125,32 @@ Iterable<_SavingsAmounts> _projectThroughDates(
       if (!item.archived) item.id: item,
   };
   final now = dayOnly(asOf);
-  final start = includeToday ? now : DateTime(now.year, now.month, now.day + 1);
+  final firstReportDay = reportFrom ?? now;
   final dates = <(ScheduledRule, DateTime)>[
     for (final rule in schedules.rules)
       if (rule.active &&
           accounts.containsKey(rule.accountId) &&
           (rule.destinationId == null ||
               accounts.containsKey(rule.destinationId)))
-        for (final date in rule.schedule.between(start, checkpoints.last))
+        for (final date in rule.schedule.between(now, checkpoints.last))
           if (!schedules.isPosted(rule, date)) (rule, date),
   ]..sort(compareScheduledOccurrences);
   final balances = accountBalances(ledger.accounts, ledger.entries, now);
   final targets = {for (final goal in ledger.goals) goal.id: goal.target};
   final goalAccounts = _goalAccountIds(schedules);
   final rates = ledger.rates;
-  var saved = BigInt.zero, funded = BigInt.zero;
-  var hasRate = true;
+  BigInt? saved = BigInt.zero, funded = BigInt.zero;
   var index = 0;
 
-  BigInt convert(BigInt amount, String currency) {
+  BigInt? addConverted(BigInt? total, BigInt amount, String currency) {
+    if (total == null) return null;
     final converted = rates.convert(amount, currency, ledger.currency, now);
-    if (converted == null) hasRate = false;
-    return converted ?? BigInt.zero;
+    return converted == null ? null : total + converted;
   }
 
   for (final through in checkpoints) {
     while (index < dates.length && !dates[index].$2.isAfter(through)) {
-      final (rule, _) = dates[index++];
+      final (rule, date) = dates[index++];
       final account = accounts[rule.accountId]!;
       var amount = BigInt.from(rule.minor);
       final goalId = rule.goalId;
@@ -169,24 +164,34 @@ Iterable<_SavingsAmounts> _projectThroughDates(
       }
       final change = rule.kind == EntryKind.income ? amount : -amount;
       balances.update(account.id, (balance) => balance + change);
-      if (goalAccounts.contains(account.id)) {
-        funded += convert(change, account.currency);
-      }
-      if (rule.destinationId case final destination?) {
-        final received = rule.destinationMinor == null
-            ? amount
-            : BigInt.from(rule.destinationMinor!);
+      final destination = rule.destinationId;
+      final received = rule.destinationMinor == null
+          ? amount
+          : BigInt.from(rule.destinationMinor!);
+      if (destination != null) {
         balances.update(destination, (balance) => balance + received);
-        if (goalAccounts.contains(destination)) {
-          funded += convert(received, accounts[destination]!.currency);
-        }
-      } else {
-        saved += convert(change, account.currency);
+      }
+
+      // Pending transactions before the reporting period affect opening balances.
+      if (date.isBefore(firstReportDay)) continue;
+      if (goalAccounts.contains(account.id)) {
+        funded = addConverted(funded, change, account.currency);
+      }
+      if (destination == null) {
+        saved = addConverted(saved, change, account.currency);
+      } else if (goalAccounts.contains(destination)) {
+        funded = addConverted(
+          funded,
+          received,
+          accounts[destination]!.currency,
+        );
       }
     }
     yield (
-      saved: hasRate ? _reportable(saved) : null,
-      unspent: hasRate ? _reportable(saved - funded) : null,
+      saved: saved == null ? null : _reportable(saved),
+      unspent: saved == null || funded == null
+          ? null
+          : _reportable(saved - funded),
     );
   }
 }

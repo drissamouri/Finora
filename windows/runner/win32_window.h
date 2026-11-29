@@ -70,6 +70,7 @@ class Win32Window {
 
   // Called when Destroy is called.
   virtual void OnDestroy();
+  static LRESULT HitTest(HWND window, LPARAM screen_point);
 
  private:
   friend class WindowClassRegistrar;
@@ -86,6 +87,10 @@ class Win32Window {
 
   // Retrieves a class instance pointer for |window|
   static Win32Window* GetThisFromHandle(HWND const window) noexcept;
+  static LRESULT CALLBACK ChildWindowProc(HWND window, UINT message,
+                                          WPARAM wparam, LPARAM lparam,
+                                          UINT_PTR subclass_id,
+                                          DWORD_PTR parent);
 
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);

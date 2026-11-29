@@ -110,6 +110,19 @@ class RecurringState {
             .where((date) => !isPosted(rule, date))
             .firstOrNull
       : null;
+
+  Iterable<DateTime> upcomingGoalContributions(
+    ScheduledRule rule,
+    DateTime from,
+  ) {
+    final today = dayOnly(from);
+    final start = today.isBefore(rule.schedule.start)
+        ? rule.schedule.start
+        : today;
+    return rule.schedule
+        .between(start, DateTime(start.year + 50, start.month, start.day))
+        .where((date) => !isPosted(rule, date));
+  }
 }
 
 class RecurringRepository {
@@ -215,17 +228,8 @@ class RecurringRepository {
     required DateTime start,
     DateTime? due,
   }) => _db.transaction(() async {
-    final source = await (_db.select(
-      _db.accounts,
-    )..where((row) => row.id.equals(sourceId))).getSingleOrNull();
-    if (source == null ||
-        source.archived ||
-        !AccountKind.values.byName(source.kind).isCash) {
-      throw ArgumentError('Choose an active cash or savings account.');
-    }
-    if (monthly <= 0 || !validMinor(monthly)) {
-      throw ArgumentError('Enter a positive monthly contribution.');
-    }
+    final source = await _goalFundingSource(sourceId);
+    _validateMonthlyContribution(monthly);
     final goalId = await ledger.addGoal(name, source.currency, target, due);
     final savings = await ledger.addAccount(
       name,
@@ -253,6 +257,85 @@ class RecurringRepository {
     return goalId;
   });
 
+  Future<void> updateFundedGoal({
+    required String id,
+    required String name,
+    required int target,
+    required int monthly,
+    required String sourceId,
+    DateTime? due,
+    DateTime? nextContribution,
+  }) => _db.transaction(() async {
+    final current = await (_db.select(
+      _db.recurringRules,
+    )..where((row) => row.goalId.equals(id))).getSingleOrNull();
+    if (current == null) {
+      throw ArgumentError('This goal no longer has scheduled funding.');
+    }
+    _validateMonthlyContribution(monthly);
+    if (sourceId != current.accountId) {
+      if (sourceId == current.destinationId) {
+        throw ArgumentError('Choose a different account to fund this goal.');
+      }
+      final source = await _goalFundingSource(sourceId);
+      final goal = await (_db.select(
+        _db.goals,
+      )..where((row) => row.id.equals(id))).getSingle();
+      if (source.currency != goal.currency) {
+        throw ArgumentError('Choose a source in ${goal.currency}.');
+      }
+    }
+    final today = dayOnly(DateTime.now());
+    final next = nextContribution == null ? null : dayOnly(nextContribution);
+    if (next != null && next.isBefore(today)) {
+      throw ArgumentError('Choose today or a future date.');
+    }
+    await ledger.updateGoal(id, name, target, due);
+    final changesFunding =
+        next != null ||
+        monthly != current.minor ||
+        sourceId != current.accountId;
+    if (next == null && changesFunding) {
+      final rule = ScheduledRule.fromRow(current);
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      for (final date in rule.schedule.between(
+        rule.schedule.start,
+        yesterday,
+      )) {
+        await _writeOccurrence(rule.id, date, null, ignoreExisting: true);
+      }
+    }
+    await (_db.update(
+      _db.recurringRules,
+    )..where((row) => row.id.equals(current.id))).write(
+      RecurringRulesCompanion(
+        title: Value(name.trim()),
+        accountId: Value(sourceId),
+        minor: Value(monthly),
+        startOn: next == null ? const Value.absent() : Value(dateKey(next)),
+      ),
+    );
+    if (changesFunding && current.active) await postDue(today);
+  });
+
+  Future<AccountRow> _goalFundingSource(String id) async {
+    final source = await (_db.select(
+      _db.accounts,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (source == null ||
+        source.archived ||
+        !AccountKind.values.byName(source.kind).isCash) {
+      throw ArgumentError('Choose an active cash or savings account.');
+    }
+    return source;
+  }
+
+  void _validateMonthlyContribution(int monthly) {
+    if (monthly <= 0 || !validMinor(monthly)) {
+      throw ArgumentError('Enter a positive monthly contribution.');
+    }
+  }
+
   Future<void> setActive(String id, bool active) => _db.transaction(() async {
     final current = await (_db.select(
       _db.recurringRules,
@@ -273,6 +356,12 @@ class RecurringRepository {
     await (_db.update(_db.recurringRules)..where((row) => row.id.equals(id)))
         .write(RecurringRulesCompanion(active: Value(active)));
   });
+
+  Future<void> deleteSubscription(String id) async {
+    await (_db.delete(
+      _db.recurringRules,
+    )..where((row) => row.id.equals(id) & row.subscription)).go();
+  }
 
   Future<void> postDue(DateTime through) => _db.transaction(() async {
     final enabled = (await _db.select(_db.accounts).get())

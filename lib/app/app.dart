@@ -20,6 +20,7 @@ import '../features/settings/settings.dart';
 import '../features/transactions/transactions.dart';
 import 'glass.dart';
 import 'state.dart';
+import 'windows_caption.dart';
 
 class GlassLedgerApp extends ConsumerStatefulWidget {
   const GlassLedgerApp({super.key});
@@ -118,6 +119,8 @@ class _GlassLedgerAppState extends ConsumerState<GlassLedgerApp>
           title: Brand.name,
           debugShowCheckedModeBanner: false,
           theme: ledgerTheme(Brightness.dark),
+          builder: (_, child) =>
+              WindowsFrame(child: child ?? const SizedBox.shrink()),
           home: AppLockScreen(controller: _lock),
         ),
     ],
@@ -132,7 +135,9 @@ class _LedgerApp extends ConsumerStatefulWidget {
 }
 
 class _LedgerAppState extends ConsumerState<_LedgerApp> {
+  final _navigation = GlobalKey<NavigatorState>();
   late final GoRouter router = GoRouter(
+    navigatorKey: _navigation,
     routes: [
       ShellRoute(
         builder: (context, state, child) =>
@@ -186,10 +191,21 @@ class _LedgerAppState extends ConsumerState<_LedgerApp> {
       accent: accent,
       highContrast: contrast,
     );
+    void search() {
+      final snapshot = ref.read(ledgerProvider).value;
+      final target = _navigation.currentContext;
+      if (snapshot != null && target != null) {
+        showLedgerSearch(target, snapshot);
+      }
+    }
+
     Widget wrap(BuildContext context, Widget? child) => GlassEffects(
       opaque: contrast || preferences['opaque'] == 'true',
       reducedMotion: preferences['reducedMotion'] == 'true',
-      child: child ?? const SizedBox.shrink(),
+      child: WindowsFrame(
+        search: state.value?.initialized == true ? search : null,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
 
     if (state.value?.initialized == true) {
@@ -321,6 +337,54 @@ class LedgerShell extends ConsumerWidget {
       if (snapshot != null) showLedgerSearch(context, snapshot);
     }
 
+    final layout = SafeArea(
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final wide = bounds.maxWidth >= (usesWindowsCaption ? 775 : 910);
+          final toolbar = _LedgerToolbar(
+            title: current.label,
+            desktop: wide,
+            search: search,
+            add: add,
+          );
+          if (!wide) {
+            return Column(
+              children: [
+                toolbar,
+                Expanded(child: child),
+                _MobileDock(current: active, navigate: navigate),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 4, 0, 10),
+                child: SizedBox(
+                  width: bounds.maxWidth >= 1240 ? 186 : 155,
+                  child: _LedgerSidebar(
+                    current: active,
+                    navigate: navigate,
+                    showBrand: !usesWindowsCaption,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    toolbar,
+                    Expanded(child: child),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): add,
@@ -338,67 +402,8 @@ class LedgerShell extends ConsumerWidget {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          body: LedgerBackdrop(
-            child: SafeArea(
-              child: LayoutBuilder(
-                builder: (context, bounds) {
-                  final wide = bounds.maxWidth >= 910;
-                  final toolbar = _LedgerToolbar(
-                    title: current.label,
-                    desktop: wide,
-                    search: search,
-                    add: add,
-                  );
-                  if (!wide) {
-                    return Column(
-                      children: [
-                        toolbar,
-                        Expanded(child: child),
-                        _MobileDock(current: active, navigate: navigate),
-                      ],
-                    );
-                  }
-                  final inset = bounds.maxWidth >= 1260 ? 28.0 : 14.0;
-                  return Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(inset),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1560),
-                        child: GlassPanel(
-                          frame: true,
-                          blur: true,
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SizedBox(
-                                width: bounds.maxWidth >= 1240 ? 192 : 166,
-                                child: _LedgerSidebar(
-                                  current: active,
-                                  navigate: navigate,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    toolbar,
-                                    Expanded(child: child),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
+          backgroundColor: Colors.transparent,
+          body: usesWindowsCaption ? layout : LedgerBackdrop(child: layout),
         ),
       ),
     );
@@ -429,13 +434,13 @@ class _LedgerToolbar extends StatelessWidget {
           : theme.textTheme.headlineSmall,
     );
     final tools = [
-      if (!desktop)
+      if (!desktop && !usesWindowsCaption)
         _GlassAction(
           tooltip: 'Search (Ctrl+K)',
           icon: Icons.search_rounded,
           onPressed: search,
         ),
-      if (!desktop) const SizedBox(width: 7),
+      if (!desktop && !usesWindowsCaption) const SizedBox(width: 7),
       if (desktop)
         FilledButton.icon(
           onPressed: add,
@@ -454,9 +459,23 @@ class _LedgerToolbar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 12, 14, 9),
         child: Row(
           children: [
-            const BrandMark(size: 34),
-            const SizedBox(width: 11),
+            if (!usesWindowsCaption) ...[
+              const BrandMark(size: 34),
+              const SizedBox(width: 11),
+            ],
             Expanded(child: heading),
+            ...tools,
+          ],
+        ),
+      );
+    }
+    if (usesWindowsCaption) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 7, 20, 7),
+        child: Row(
+          children: [
+            Expanded(child: heading),
+            const SizedBox(width: 12),
             ...tools,
           ],
         ),
@@ -556,9 +575,14 @@ class _GlassAction extends StatelessWidget {
 }
 
 class _LedgerSidebar extends StatelessWidget {
-  const _LedgerSidebar({required this.current, required this.navigate});
+  const _LedgerSidebar({
+    required this.current,
+    required this.navigate,
+    required this.showBrand,
+  });
   final Destination current;
   final ValueChanged<Destination> navigate;
+  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
@@ -569,25 +593,26 @@ class _LedgerSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(7, 0, 5, 24),
-            child: Row(
-              children: [
-                const BrandMark(size: 37),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    Brand.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: colors.primary,
+          if (showBrand)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 0, 5, 24),
+              child: Row(
+                children: [
+                  const BrandMark(size: 37),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      Brand.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: colors.primary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
