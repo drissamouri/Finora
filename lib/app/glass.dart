@@ -238,8 +238,13 @@ Color negative(BuildContext context) =>
     : const Color(0xFFA12A48);
 
 class LedgerBackdrop extends StatelessWidget {
-  const LedgerBackdrop({super.key, required this.child});
+  const LedgerBackdrop({
+    super.key,
+    required this.child,
+    this.mobileAtmosphere = true,
+  });
   final Widget child;
+  final bool mobileAtmosphere;
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +260,7 @@ class LedgerBackdrop extends StatelessWidget {
             child: CustomPaint(
               painter: _Atmosphere(
                 dark: theme.brightness == Brightness.dark,
-                mobile: size.maxWidth < 700,
+                mobile: mobileAtmosphere && size.maxWidth < 700,
               ),
             ),
           ),

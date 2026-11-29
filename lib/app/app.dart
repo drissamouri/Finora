@@ -362,7 +362,7 @@ class LedgerShell extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 4, 0, 10),
                 child: SizedBox(
-                  width: bounds.maxWidth >= 1240 ? 186 : 155,
+                  width: bounds.maxWidth >= 1240 ? 186 : 172,
                   child: _LedgerSidebar(
                     current: active,
                     navigate: navigate,
@@ -655,6 +655,7 @@ class _LedgerSidebar extends StatelessWidget {
                           horizontal: 10,
                         ),
                         horizontalTitleGap: 9,
+                        minLeadingWidth: 20,
                         leading: Icon(destination.icon, size: 18),
                         title: Text(
                           destination.label,

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/glass.dart';
 import '../../app/state.dart';
+import '../../app/windows_caption.dart';
 import '../../core/currency_reporting.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -41,18 +42,21 @@ class DashboardPage extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, size) {
-        final desktop = size.maxWidth >= 675;
+        final desktop =
+            size.maxWidth >= 675 ||
+            (usesWindowsCaption && size.maxWidth >= 600);
+        final compact = !desktop || size.maxHeight < 475;
         final showActivity = size.maxWidth >= 1010;
         final spending = SpendingCard(
           currency: snapshot.currency,
           categories: report.activity?.byCategory ?? const {},
           issue: report.activityIssue,
-          compact: !desktop,
+          compact: compact,
         );
         final history = _IncomeHistoryCard(
           snapshot: snapshot,
           today: now,
-          compact: !desktop,
+          compact: compact,
         );
         final Widget panels;
         if (desktop) {

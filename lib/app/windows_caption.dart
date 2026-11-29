@@ -20,6 +20,7 @@ class WindowsFrame extends StatelessWidget {
     if (!usesWindowsCaption) return child;
     return Overlay.wrap(
       child: LedgerBackdrop(
+        mobileAtmosphere: false,
         child: Column(
           children: [
             _WindowsCaption(search: search),

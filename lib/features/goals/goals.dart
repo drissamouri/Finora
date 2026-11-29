@@ -102,39 +102,33 @@ class GoalProgress extends StatelessWidget {
     final percent = '${(goal.allocated * 100 ~/ goal.target).clamp(0, 100)}%';
     return Row(
       children: [
-        Semantics(
-          label: 'Savings goal progress',
-          value: percent,
-          excludeSemantics: true,
-          child: SizedBox.square(
-            dimension: 64,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 5,
-                  strokeCap: StrokeCap.round,
-                  color: color,
-                  backgroundColor: color.withValues(alpha: .16),
-                ),
-                Center(
-                  child: Text(
-                    percent,
-                    style: theme.textTheme.labelLarge?.copyWith(color: color),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 15),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(goal.name, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(goal.name, style: theme.textTheme.titleMedium),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    percent,
+                    style: theme.textTheme.labelLarge?.copyWith(color: color),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
+                color: color,
+                backgroundColor: color.withValues(alpha: .16),
+                semanticsLabel: 'Savings goal progress',
+                semanticsValue: percent,
+              ),
+              const SizedBox(height: 7),
               Text(
                 '${formatMinor(goal.allocated, goal.currency)} of ${formatMinor(goal.target, goal.currency)} ${goal.savingsAccountId == null ? 'allocated' : 'saved'}',
               ),
