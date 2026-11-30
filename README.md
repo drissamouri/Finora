@@ -11,6 +11,16 @@ Finora is an offline personal finance app for Windows and Android. Track where y
 
 The release bundle includes both installers, release notes, and SHA-256 checksums. [Release status](PROGRESS.md) · [Changelog](CHANGELOG.md)
 
+## Screenshots
+
+Captured on Windows and on an Android emulator with sample accounts.
+
+| Windows, light | Windows, dark |
+| --- | --- |
+| ![Finora Windows dashboard in light mode](docs/screenshots/windows-dashboard.webp) | ![Finora Windows dashboard in dark mode](docs/screenshots/windows-dark.webp) |
+
+<img src="docs/screenshots/android-dashboard.webp" width="280" alt="Finora Android dashboard with monthly balances and the Transfers tab">
+
 ## What you can do
 
 - **Dashboard.** See combined net worth and estimated month-end balances for each active account.
