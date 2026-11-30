@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../app/windows_caption.dart';
 import '../../core/currency_reporting.dart';
@@ -16,6 +17,24 @@ import '../../core/repository.dart';
 import '../../core/savings_projection.dart';
 import '../accounts/accounts.dart';
 import '../transactions/transactions.dart';
+
+String currencyIssueText(BuildContext context, String issue) {
+  const missingRates = 'Add exchange rates in Settings for ';
+  if (issue.startsWith(missingRates)) {
+    final pairs = issue
+        .substring(missingRates.length)
+        .replaceAll(' on or before ', ' في أو قبل ')
+        .replaceAll(', ', '، ');
+    return context.tr(issue, 'أضف أسعار الصرف التالية في الإعدادات. $pairs');
+  }
+  return switch (issue) {
+    'A converted total is too large to display.' => context.tr(
+      issue,
+      'أحد الإجماليات بعد تحويل العملة يتجاوز الحد المسموح لعرضه.',
+    ),
+    _ => issue,
+  };
+}
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -138,9 +157,14 @@ class DashboardPage extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(3, 3, 0, 12),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        3,
+                        3,
+                        0,
+                        12,
+                      ),
                       child: Text(
-                        DateFormat.yMMMM().format(now),
+                        DateFormat.yMMMM(context.finoraDateLocale).format(now),
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -199,16 +223,16 @@ class _BalanceCard extends StatelessWidget {
             gradient: opaque
                 ? null
                 : LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
                     colors: palette.gradient,
                   ),
           ),
           child: Stack(
             children: [
               if (!opaque)
-                Positioned(
-                  right: -44,
+                PositionedDirectional(
+                  end: -44,
                   top: -90,
                   child: IgnorePointer(
                     child: Container(
@@ -244,7 +268,7 @@ class _BalanceCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 7),
                         Text(
-                          'Net worth',
+                          context.tr('Net worth', 'صافي الثروة'),
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: primary,
                           ),
@@ -254,7 +278,7 @@ class _BalanceCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Text(
                         amount(report.balances?.netWorth),
                         style: theme.textTheme.displaySmall?.copyWith(
@@ -263,14 +287,17 @@ class _BalanceCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'All account balances combined',
+                      context.tr(
+                        'All account balances combined',
+                        'إجمالي أرصدة جميع الحسابات',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: secondary,
                       ),
                     ),
                     if (report.balanceIssue case final issue?)
                       Text(
-                        issue,
+                        currencyIssueText(context, issue),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: secondary,
                         ),
@@ -281,7 +308,7 @@ class _BalanceCard extends StatelessWidget {
                         onPressed: () =>
                             showAccountEditor(context, snapshot.currency),
                         icon: const Icon(Icons.add_rounded),
-                        label: const Text('Add an account'),
+                        label: Text(context.tr('Add an account', 'إضافة حساب')),
                       )
                     else ...[
                       const SizedBox(height: 13),
@@ -290,8 +317,14 @@ class _BalanceCard extends StatelessWidget {
                       Row(
                         children: [
                           for (final (label, minor) in [
-                            ('Income', report.activity?.income),
-                            ('Expenses', report.activity?.expenses),
+                            (
+                              context.tr('Income', 'الدخل'),
+                              report.activity?.income,
+                            ),
+                            (
+                              context.tr('Expenses', 'المصروفات'),
+                              report.activity?.expenses,
+                            ),
                           ])
                             Expanded(
                               child: Column(
@@ -305,7 +338,7 @@ class _BalanceCard extends StatelessWidget {
                                   ),
                                   FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
+                                    alignment: AlignmentDirectional.centerStart,
                                     child: Text(
                                       amount(minor),
                                       style: theme.textTheme.titleSmall
@@ -344,7 +377,7 @@ class _MonthOutlook extends StatelessWidget {
     final theme = Theme.of(context);
     final amount = remaining?[account.id];
     final formatted = amount == null
-        ? 'Unavailable'
+        ? context.tr('Unavailable', 'غير متاح')
         : formatMinor(amount, account.currency);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -363,7 +396,7 @@ class _MonthOutlook extends StatelessWidget {
             flex: 4,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Text(
                 formatted,
                 style: theme.textTheme.titleSmall?.copyWith(
@@ -382,7 +415,12 @@ class _MonthOutlook extends StatelessWidget {
   void _showBalances(BuildContext context) => showDialog<void>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('Projected month-end balances'),
+      title: Text(
+        dialog.tr(
+          'Projected month-end balances',
+          'الأرصدة المتوقعة بنهاية الشهر',
+        ),
+      ),
       content: SizedBox(
         width: 400,
         child: ListView.separated(
@@ -395,7 +433,7 @@ class _MonthOutlook extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('Done'),
+          child: Text(dialog.tr('Done', 'تم')),
         ),
       ],
     ),
@@ -426,7 +464,7 @@ class _MonthOutlook extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'Left this month',
+                  context.tr('Left this month', 'المتبقي هذا الشهر'),
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -435,12 +473,24 @@ class _MonthOutlook extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             accounts.isEmpty
-                ? 'Add an account to see its projection.'
+                ? context.tr(
+                    'Add an account to see its projection.',
+                    'أضف حسابًا لعرض رصيده المتوقع.',
+                  )
                 : remaining != null
-                ? 'Projected month-end balances'
+                ? context.tr(
+                    'Projected month-end balances',
+                    'الأرصدة المتوقعة بنهاية الشهر',
+                  )
                 : loading
-                ? 'Calculating account balances…'
-                : 'Account projections are unavailable.',
+                ? context.tr(
+                    'Calculating account balances…',
+                    'جارٍ احتساب أرصدة الحسابات…',
+                  )
+                : context.tr(
+                    'Account projections are unavailable.',
+                    'توقعات أرصدة الحسابات غير متاحة.',
+                  ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -450,10 +500,12 @@ class _MonthOutlook extends StatelessWidget {
             for (final account in accounts.take(3)) _row(context, account),
             if (accounts.length > 3)
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
                   onPressed: () => _showBalances(context),
-                  child: const Text('View all accounts'),
+                  child: Text(
+                    context.tr('View all accounts', 'عرض جميع الحسابات'),
+                  ),
                 ),
               ),
           ],
@@ -479,6 +531,7 @@ class _IncomeHistoryCard extends StatelessWidget {
       for (var offset = -3; offset <= 0; offset++)
         DateTime(today.year, today.month + offset),
     ];
+    final monthLabel = DateFormat.MMM(context.finoraDateLocale);
     final data = months
         .map(
           (date) => currencyActivity(
@@ -513,15 +566,15 @@ class _IncomeHistoryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Income & spending',
+            context.tr('Income & spending', 'الدخل والإنفاق'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
           Row(
             children: [
               for (final (label, color) in [
-                ('Income', gain),
-                ('Expenses', spend),
+                (context.tr('Income', 'الدخل'), gain),
+                (context.tr('Expenses', 'المصروفات'), spend),
               ]) ...[
                 Icon(Icons.circle, size: 8, color: color),
                 const SizedBox(width: 6),
@@ -535,17 +588,27 @@ class _IncomeHistoryCard extends StatelessWidget {
             height: compact ? 105 : 224,
             child: !complete
                 ? Center(
-                    child: Text(data.firstWhere((row) => row.$2 != null).$2!),
+                    child: Text(
+                      currencyIssueText(
+                        context,
+                        data.firstWhere((row) => row.$2 != null).$2!,
+                      ),
+                    ),
                   )
                 : !hasValues
-                ? const Center(
+                ? Center(
                     child: Text(
-                      'Recorded income and spending will appear here.',
+                      context.tr(
+                        'Recorded income and spending will appear here.',
+                        'سيظهر هنا الدخل والإنفاق المسجّلان.',
+                      ),
                     ),
                   )
                 : Semantics(
-                    label:
-                        'Recorded income and spending for the last four months',
+                    label: context.tr(
+                      'Recorded income and spending for the last four months',
+                      'الدخل والإنفاق المسجّلان خلال الأشهر الأربعة الأخيرة',
+                    ),
                     child: BarChart(
                       BarChartData(
                         minY: min * 1.16 / divisor,
@@ -574,7 +637,7 @@ class _IncomeHistoryCard extends StatelessWidget {
                                   return const SizedBox.shrink();
                                 }
                                 return Text(
-                                  DateFormat.MMM().format(months[index]),
+                                  monthLabel.format(months[index]),
                                   style: Theme.of(context).textTheme.labelSmall,
                                 );
                               },
@@ -622,11 +685,17 @@ class _ActivityCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Recent activity', style: theme.textTheme.titleMedium),
+          Text(
+            context.tr('Recent activity', 'النشاط الأخير'),
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 10),
           if (snapshot.entries.isEmpty)
             Text(
-              'Your recent transactions will appear here.',
+              context.tr(
+                'Your recent transactions will appear here.',
+                'ستظهر هنا معاملاتك الأخيرة.',
+              ),
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             )
           else
@@ -634,11 +703,11 @@ class _ActivityCard extends StatelessWidget {
               EntryTile(entry: entry, snapshot: snapshot),
           const SizedBox(height: 8),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               icon: const Icon(Icons.arrow_forward_rounded, size: 16),
               onPressed: () => context.go('/transactions'),
-              label: const Text('View transactions'),
+              label: Text(context.tr('View transactions', 'عرض المعاملات')),
             ),
           ),
         ],
@@ -648,26 +717,28 @@ class _ActivityCard extends StatelessWidget {
 }
 
 enum _ChartMode {
-  flow('Net cash flow'),
-  income('Income'),
-  expenses('Expenses'),
-  balance('Cash balance');
+  flow('Net cash flow', 'صافي التدفق النقدي'),
+  income('Income', 'الدخل'),
+  expenses('Expenses', 'المصروفات'),
+  balance('Cash balance', 'الرصيد النقدي');
 
-  const _ChartMode(this.label);
-  final String label;
+  const _ChartMode(this.english, this.arabic);
+  final String english, arabic;
+  String label(BuildContext context) => context.tr(english, arabic);
 }
 
 enum _CashFlowRange {
-  week('Past 7 days', days: 7),
-  month('Past 30 days', days: 30),
-  quarter('Next 3 months', months: 3),
-  halfYear('Next 6 months', months: 6),
-  year('Next 12 months', months: 12),
-  custom('Custom history');
+  week('Past 7 days', 'آخر 7 أيام', days: 7),
+  month('Past 30 days', 'آخر 30 يومًا', days: 30),
+  quarter('Next 3 months', 'الأشهر الثلاثة المقبلة', months: 3),
+  halfYear('Next 6 months', 'الأشهر الستة المقبلة', months: 6),
+  year('Next 12 months', 'الأشهر الـ12 المقبلة', months: 12),
+  custom('Custom history', 'فترة سابقة مخصّصة');
 
-  const _CashFlowRange(this.label, {this.days, this.months});
-  final String label;
+  const _CashFlowRange(this.english, this.arabic, {this.days, this.months});
+  final String english, arabic;
   final int? days, months;
+  String label(BuildContext context) => context.tr(english, arabic);
 }
 
 class CashFlowCard extends ConsumerStatefulWidget {
@@ -715,30 +786,53 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Cash flow', style: theme.textTheme.titleLarge),
+          Text(
+            context.tr('Cash flow', 'التدفق النقدي'),
+            style: theme.textTheme.titleLarge,
+          ),
           Wrap(
             spacing: 10,
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (months == null)
-                DropdownButton<_ChartMode>(
-                  value: mode,
-                  onChanged: (value) {
-                    if (value != null) setState(() => mode = value);
-                  },
+                SizedBox(
+                  width: 198,
+                  child: DropdownButton<_ChartMode>(
+                    isExpanded: true,
+                    value: mode,
+                    onChanged: (value) {
+                      if (value != null) setState(() => mode = value);
+                    },
+                    items: [
+                      for (final item in _ChartMode.values)
+                        DropdownMenuItem(
+                          value: item,
+                          child: Text(
+                            item.label(context),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              SizedBox(
+                width: 218,
+                child: DropdownButton<_CashFlowRange>(
+                  isExpanded: true,
+                  value: range,
+                  onChanged: (value) => _selectRange(value, now),
                   items: [
-                    for (final item in _ChartMode.values)
-                      DropdownMenuItem(value: item, child: Text(item.label)),
+                    for (final item in _CashFlowRange.values)
+                      DropdownMenuItem(
+                        value: item,
+                        child: Text(
+                          item.label(context),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                   ],
                 ),
-              DropdownButton<_CashFlowRange>(
-                value: range,
-                onChanged: (value) => _selectRange(value, now),
-                items: [
-                  for (final item in _CashFlowRange.values)
-                    DropdownMenuItem(value: item, child: Text(item.label)),
-                ],
               ),
             ],
           ),
@@ -758,16 +852,28 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
       for (var month = 1; month <= months; month++)
         savingsProjectionDate(today, month),
     ];
-    final dateFormat = DateFormat.yMMMd();
+    final locale = context.finoraDateLocale;
+    final dateFormat = DateFormat.yMMMd(locale);
+    final monthLabel = DateFormat.MMM(locale);
+    final startLabel = dateFormat.format(start);
+    final endLabel = dateFormat.format(dates.last);
     return [
       Text(
-        'Projected savings before goal funding · ${dateFormat.format(start)} – ${dateFormat.format(dates.last)}',
+        context.tr(
+          'Scheduled cash flow · $startLabel – $endLabel',
+          'التدفق النقدي المجدول · من $startLabel إلى $endLabel',
+        ),
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 14),
       schedules.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Text('Could not load scheduled transactions.'),
+        error: (_, _) => Text(
+          context.tr(
+            'Could not load scheduled transactions.',
+            'تعذّر تحميل المعاملات المجدولة.',
+          ),
+        ),
         data: (state) {
           final forecast = projectSavings(
             snapshot,
@@ -787,24 +893,37 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
                 ),
               if (total.unspent case final unspent?)
                 Text(
-                  '${formatMinor(unspent, currency)} unspent after goal funding',
+                  context.tr(
+                    '${formatMinor(unspent, currency)} unspent after goal funding',
+                    '${formatMinor(unspent, currency)} متبقٍّ بعد تمويل الأهداف',
+                  ),
                 ),
               if (canPlot) ...[
                 const SizedBox(height: 12),
                 _CashFlowPlot(
                   values: [for (final point in forecast) point.saved!],
                   currency: currency,
-                  description:
-                      'Cumulative projected savings before goal funding',
-                  axisLabel: (index) => DateFormat.MMM().format(dates[index]),
+                  description: context.tr(
+                    'Cumulative scheduled cash flow before goal funding',
+                    'التدفق النقدي المجدول التراكمي قبل تمويل الأهداف',
+                  ),
+                  axisLabel: (index) => monthLabel.format(dates[index]),
                   tooltip: (index) => dateFormat.format(dates[index]),
                 ),
               ],
               if (!canPlot || total.unspent == null)
-                const Text(
-                  'Some projected amounts are unavailable. Check exchange rates and amounts.',
+                Text(
+                  context.tr(
+                    'Some projected amounts are unavailable. Check exchange rates and amounts.',
+                    'بعض المبالغ المتوقعة غير متاحة. تحقّق من أسعار الصرف والمبالغ.',
+                  ),
                 ),
-              const Text('Based on scheduled transactions.'),
+              Text(
+                context.tr(
+                  'Based on scheduled transactions.',
+                  'استنادًا إلى المعاملات المجدولة.',
+                ),
+              ),
             ],
           );
         },
@@ -900,19 +1019,35 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
         if (activity != null) values.add(activityValue(activity));
       }
     }
-    final dateLabel = DateFormat.MMMd();
+    final locale = context.finoraDateLocale;
+    final dateLabel = DateFormat.MMMd(locale);
+    final startLabel = dateLabel.format(start);
+    final endLabel = DateFormat.yMMMd(locale).format(end);
     return [
       Text(
-        '${dateLabel.format(start)} – ${DateFormat.yMMMd().format(end)} · Combined in $currency',
+        context.tr(
+          '$startLabel – $endLabel · Combined in $currency',
+          'من $startLabel إلى $endLabel · الإجمالي بعملة $currency',
+        ),
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 14),
       if (issue != null)
-        Text(issue, style: theme.textTheme.bodyMedium)
+        Text(
+          currencyIssueText(context, issue),
+          style: theme.textTheme.bodyMedium,
+        )
       else if (!visible)
-        const SizedBox(
+        SizedBox(
           height: 145,
-          child: Center(child: Text('No activity in this date range.')),
+          child: Center(
+            child: Text(
+              context.tr(
+                'No activity in this date range.',
+                'لا يوجد نشاط خلال هذه الفترة.',
+              ),
+            ),
+          ),
         )
       else ...[
         Text(formatMinor(total, currency), style: theme.textTheme.titleLarge),
@@ -920,7 +1055,7 @@ class _CashFlowCardState extends ConsumerState<CashFlowCard> {
         _CashFlowPlot(
           values: values,
           currency: currency,
-          description: mode.label,
+          description: mode.label(context),
           axisLabel: (index) => dateLabel.format(startFor(index)),
           tooltip: (index) => startFor(index) == endFor(index)
               ? dateLabel.format(startFor(index))
@@ -950,7 +1085,10 @@ class _CashFlowPlot extends StatelessWidget {
     final scheme = theme.colorScheme;
     final divisor = math.pow(10, currencyDigits[currency] ?? 2);
     return Semantics(
-      label: '$description chart in $currency.',
+      label: context.tr(
+        '$description chart in $currency.',
+        'مخطط $description بعملة $currency.',
+      ),
       child: SizedBox(
         height: 177,
         child: LineChart(
@@ -1005,7 +1143,8 @@ class _CashFlowPlot extends StatelessWidget {
                   showTitles: true,
                   reservedSize: 42,
                   getTitlesWidget: (value, _) => Text(
-                    NumberFormat.compact().format(value),
+                    NumberFormat.compact(locale: context.finoraDateLocale)
+                        .format(value),
                     style: theme.textTheme.labelSmall,
                   ),
                 ),
@@ -1037,6 +1176,7 @@ class _CashFlowPlot extends StatelessWidget {
                     LineTooltipItem(
                       '${tooltip(spot.x.toInt())}\n${formatMinor(values[spot.x.toInt()], currency)}',
                       TextStyle(color: scheme.onInverseSurface),
+                      textDirection: Directionality.of(context),
                     ),
                 ],
               ),
@@ -1082,7 +1222,7 @@ class SpendingCard extends StatelessWidget {
       ...list.take(limit),
       if (list.length > limit)
         MapEntry(
-          'Other',
+          context.tr('Other', 'أخرى'),
           list.skip(limit).fold(0, (sum, item) => sum + item.value),
         ),
     ];
@@ -1118,13 +1258,17 @@ class SpendingCard extends StatelessWidget {
           ),
           Center(
             child: Semantics(
-              label: '${formatMinor(total, currency)} total spent',
+              label: context.tr(
+                '${formatMinor(total, currency)} total spent',
+                'إجمالي الإنفاق ${formatMinor(total, currency)}',
+              ),
               excludeSemantics: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    NumberFormat.compact().format(total / divisor),
+                    NumberFormat.compact(locale: context.finoraDateLocale)
+                        .format(total / divisor),
                     style: theme.textTheme.titleMedium,
                   ),
                   Text(currency, style: theme.textTheme.labelSmall),
@@ -1145,7 +1289,10 @@ class SpendingCard extends StatelessWidget {
                 Icon(Icons.circle, size: 9, color: colors[index]),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(item.key, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    context.categoryLabel(item.key),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 if (compact)
@@ -1175,15 +1322,24 @@ class SpendingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Spending by category', style: theme.textTheme.titleMedium),
+          Text(
+            context.tr('Spending by category', 'الإنفاق حسب الفئة'),
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           if (issue != null)
-            Text(issue!, style: theme.textTheme.bodyMedium)
+            Text(
+              currencyIssueText(context, issue!),
+              style: theme.textTheme.bodyMedium,
+            )
           else if (visible.isEmpty)
             Padding(
               padding: EdgeInsets.symmetric(vertical: compact ? 8 : 24),
-              child: const Text(
-                'Category totals appear after you record spending.',
+              child: Text(
+                context.tr(
+                  'Category totals appear after you record spending.',
+                  'تظهر إجماليات الفئات بعد تسجيل المصروفات.',
+                ),
               ),
             )
           else if (compact)

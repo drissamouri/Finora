@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -31,10 +32,14 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     if (snapshot == null) {
       return const Center(child: CircularProgressIndicator());
     }
+    final locale = context.finoraDateLocale;
     final names = {for (final item in snapshot.accounts) item.id: item.name};
+    final categoryLabels = {
+      for (final name in snapshot.categories) name: context.categoryLabel(name),
+    };
     final result = snapshot.entries.where((entry) {
       final match =
-          '${entry.title} ${entry.notes} ${entry.category ?? ''} ${names[entry.accountId] ?? ''}'
+          '${entry.title} ${entry.notes} ${entry.category ?? ''} ${names[entry.accountId] ?? ''} ${categoryLabels[entry.category] ?? ''}'
               .toLowerCase()
               .contains(query);
       return match &&
@@ -54,12 +59,14 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
     return PageBody(
       children: [
         Align(
-          alignment: Alignment.centerRight,
+          alignment: AlignmentDirectional.centerEnd,
           child: OutlinedButton.icon(
             onPressed: () =>
                 showEditor<void>(context, const TransactionSchedules()),
             icon: const Icon(Icons.event_repeat),
-            label: const Text('Scheduled transactions'),
+            label: Text(
+              context.tr('Scheduled transactions', 'المعاملات المجدولة'),
+            ),
           ),
         ),
         GlassPanel(
@@ -67,9 +74,12 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Search transactions',
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'Search transactions',
+                    'البحث في المعاملات',
+                  ),
+                  prefixIcon: const Icon(Icons.search),
                 ),
                 onChanged: (value) => setState(() {
                   query = value.trim().toLowerCase();
@@ -84,10 +94,11 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   SizedBox(
                     width: 155,
                     child: ChoiceField<EntryKind>(
-                      label: 'Type',
+                      label: context.tr('Type', 'النوع'),
                       value: kind,
                       options: {
-                        for (final item in EntryKind.values) item: item.label,
+                        for (final item in EntryKind.values)
+                          item: context.entryKindLabel(item),
                       },
                       onChanged: (value) => setState(() => kind = value),
                     ),
@@ -95,7 +106,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   SizedBox(
                     width: 155,
                     child: ChoiceField<String>(
-                      label: 'Account',
+                      label: context.tr('Account', 'الحساب'),
                       value: account,
                       options: names,
                       onChanged: (value) => setState(() => account = value),
@@ -104,11 +115,9 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   SizedBox(
                     width: 155,
                     child: ChoiceField<String>(
-                      label: 'Category',
+                      label: context.tr('Category', 'الفئة'),
                       value: category,
-                      options: {
-                        for (final item in snapshot.categories) item: item,
-                      },
+                      options: categoryLabels,
                       onChanged: (value) => setState(() => category = value),
                     ),
                   ),
@@ -116,8 +125,8 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                     icon: const Icon(Icons.date_range_outlined),
                     label: Text(
                       range == null
-                          ? 'Date range'
-                          : '${DateFormat.MMMd().format(range!.start)} – ${DateFormat.MMMd().format(range!.end)}',
+                          ? context.tr('Date range', 'النطاق الزمني')
+                          : '${DateFormat.MMMd(locale).format(range!.start)} – ${DateFormat.MMMd(locale).format(range!.end)}',
                     ),
                     onPressed: () async {
                       final value = await showDateRangePicker(
@@ -134,7 +143,11 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   TextButton.icon(
                     onPressed: () => setState(() => newest = !newest),
                     icon: const Icon(Icons.sort),
-                    label: Text(newest ? 'Newest first' : 'Oldest first'),
+                    label: Text(
+                      newest
+                          ? context.tr('Newest first', 'الأحدث أولاً')
+                          : context.tr('Oldest first', 'الأقدم أولاً'),
+                    ),
                   ),
                   if (kind != null ||
                       account != null ||
@@ -147,7 +160,9 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                         category = null;
                         range = null;
                       }),
-                      child: const Text('Clear filters'),
+                      child: Text(
+                        context.tr('Clear filters', 'مسح عوامل التصفية'),
+                      ),
                     ),
                 ],
               ),
@@ -158,15 +173,27 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
           EmptyPanel(
             icon: Icons.receipt_long_outlined,
             title: snapshot.entries.isEmpty
-                ? 'Your activity starts here'
-                : 'No matching transactions',
+                ? context.tr(
+                    'Your activity starts here',
+                    'يبدأ سجلّ معاملاتك هنا',
+                  )
+                : context.tr(
+                    'No matching transactions',
+                    'لا توجد معاملات مطابقة',
+                  ),
             detail: snapshot.entries.isEmpty
-                ? 'Record income, an expense, or a transfer to get started.'
-                : 'Try another search or clear the filters.',
+                ? context.tr(
+                    'Record income, an expense, or a transfer to get started.',
+                    'سجّل دخلاً أو مصروفاً أو تحويلاً للبدء.',
+                  )
+                : context.tr(
+                    'Try another search or clear the filters.',
+                    'جرّب البحث بعبارة أخرى أو امسح عوامل التصفية.',
+                  ),
             action: snapshot.entries.isEmpty
                 ? FilledButton(
                     onPressed: add,
-                    child: const Text('Add transaction'),
+                    child: Text(context.tr('Add transaction', 'إضافة معاملة')),
                   )
                 : null,
           )
@@ -179,11 +206,16 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   if (i == 0 ||
                       dateKey(rows[i - 1].date) != dateKey(rows[i].date))
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 0, 2),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          12,
+                          12,
+                          0,
+                          2,
+                        ),
                         child: Text(
-                          DateFormat.yMMMd().format(rows[i].date),
+                          DateFormat.yMMMd(locale).format(rows[i].date),
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
                       ),
@@ -193,7 +225,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                 if (result.length > limit)
                   TextButton(
                     onPressed: () => setState(() => limit += 60),
-                    child: const Text('Show more'),
+                    child: Text(context.tr('Show more', 'عرض المزيد')),
                   ),
               ],
             ),
@@ -222,28 +254,35 @@ class TransactionSchedules extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Scheduled transactions',
+                  context.tr('Scheduled transactions', 'المعاملات المجدولة'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                tooltip: 'Close',
+                tooltip: context.tr('Close', 'إغلاق'),
                 icon: const Icon(Icons.close),
               ),
             ],
           ),
           state.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) =>
-                const Text('Could not load scheduled transactions.'),
+            error: (_, _) => Text(
+              context.tr(
+                'Could not load scheduled transactions.',
+                'تعذّر تحميل المعاملات المجدولة.',
+              ),
+            ),
             data: (data) {
               final rules = data.rules
                   .where((rule) => !rule.subscription && rule.goalId == null)
                   .toList();
               if (rules.isEmpty) {
-                return const Text(
-                  'Turn on Repeat monthly when you add a transaction.',
+                return Text(
+                  context.tr(
+                    'Turn on Repeat monthly when you add a transaction.',
+                    'فعّل خيار التكرار الشهري عند إضافة معاملة.',
+                  ),
                 );
               }
               return Column(
@@ -254,8 +293,8 @@ class TransactionSchedules extends ConsumerWidget {
                       title: Text(rule.title),
                       subtitle: Text(
                         [
-                          rule.kind.label,
-                          rule.schedule.cadence.label,
+                          context.entryKindLabel(rule.kind),
+                          context.cadenceLabel(rule.schedule.cadence),
                           if (accounts
                                   .where(
                                     (account) => account.id == rule.accountId,
@@ -263,7 +302,8 @@ class TransactionSchedules extends ConsumerWidget {
                                   .firstOrNull
                               case final account?)
                             formatMinor(rule.minor, account.currency),
-                          if (!rule.active) 'Paused',
+                          if (!rule.active)
+                            context.tr('Paused', 'متوقفة مؤقتاً'),
                         ].join(' · '),
                       ),
                       trailing: switch (data.nextManualDue(rule, now)) {
@@ -277,12 +317,18 @@ class TransactionSchedules extends ConsumerWidget {
                             } catch (error) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(userError(error))),
+                                  SnackBar(
+                                    content: Text(
+                                      context.localizeUserError(error),
+                                    ),
+                                  ),
                                 );
                               }
                             }
                           },
-                          child: const Text('Record due'),
+                          child: Text(
+                            context.tr('Record due', 'تسجيل المستحق'),
+                          ),
                         ),
                         null => TextButton(
                           onPressed: () async {
@@ -292,7 +338,11 @@ class TransactionSchedules extends ConsumerWidget {
                             await schedules.setActive(rule.id, !rule.active);
                             if (!rule.active) await schedules.postDue(now);
                           },
-                          child: Text(rule.active ? 'Pause' : 'Resume'),
+                          child: Text(
+                            rule.active
+                                ? context.tr('Pause', 'إيقاف مؤقت')
+                                : context.tr('Resume', 'استئناف'),
+                          ),
                         ),
                       },
                     ),
@@ -328,6 +378,9 @@ String entryAmount(Entry entry, String currency) {
   return '$direction${formatMinor(entry.minor, currency)}';
 }
 
+String transferRoute(BuildContext context, String source, String destination) =>
+    context.tr('$source → $destination', 'من $source إلى $destination');
+
 class EntryTile extends StatelessWidget {
   const EntryTile({
     super.key,
@@ -344,6 +397,10 @@ class EntryTile extends StatelessWidget {
         .where((item) => item.id == entry.accountId)
         .first;
     final color = entryColor(context, entry.kind);
+    final category = entry.category;
+    final label = category == null
+        ? context.entryKindLabel(entry.kind)
+        : context.categoryLabel(category);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 6),
       leading: CircleAvatar(
@@ -353,7 +410,7 @@ class EntryTile extends StatelessWidget {
       ),
       title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        subtitle ?? '${entry.category ?? entry.kind.label} · ${account.name}',
+        subtitle ?? '$label · ${account.name}',
         maxLines: subtitle == null ? 1 : 2,
         overflow: TextOverflow.ellipsis,
       ),
@@ -424,7 +481,7 @@ void showTransactionDetails(
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  tooltip: 'Close',
+                  tooltip: context.tr('Close', 'إغلاق'),
                   icon: const Icon(Icons.close),
                 ),
               ],
@@ -436,18 +493,22 @@ void showTransactionDetails(
             ),
             const SizedBox(height: 6),
             Text(
-              '${DateFormat.yMMMd().format(entry.date)} · ${entry.kind.label}',
+              '${DateFormat.yMMMd(context.finoraDateLocale).format(entry.date)} · ${context.entryKindLabel(entry.kind)}',
             ),
             Text(
               destination == null
                   ? source.name
-                  : '${source.name} → ${destination.name}',
+                  : transferRoute(context, source.name, destination.name),
             ),
             if (destination != null && entry.destinationMinor != null)
               Text(
-                'Received ${formatMinor(entry.destinationMinor!, destination.currency)}',
+                context.tr(
+                  'Received ${formatMinor(entry.destinationMinor!, destination.currency)}',
+                  'المبلغ المستلَم ${formatMinor(entry.destinationMinor!, destination.currency)}',
+                ),
               ),
-            if (entry.category != null) Text(entry.category!),
+            if (entry.category case final category?)
+              Text(context.categoryLabel(category)),
             if (entry.notes.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -455,11 +516,16 @@ void showTransactionDetails(
               ),
             for (final split in entry.splits)
               Text(
-                '${split.category} · ${formatMinor(split.minor, source.currency)}',
+                '${context.categoryLabel(split.category)} · ${formatMinor(split.minor, source.currency)}',
               ),
             const SizedBox(height: 16),
             if (entry.goalFunding)
-              const Text('Monthly goal contribution')
+              Text(
+                context.tr(
+                  'Monthly goal contribution',
+                  'مساهمة شهرية في الهدف',
+                ),
+              )
             else
               Wrap(
                 spacing: 8,
@@ -470,7 +536,7 @@ void showTransactionDetails(
                       Navigator.pop(context);
                       showEntryEditor(parent, ref, snapshot, entry: entry);
                     },
-                    child: const Text('Edit'),
+                    child: Text(context.tr('Edit', 'تعديل')),
                   ),
                   OutlinedButton(
                     onPressed: () {
@@ -483,15 +549,18 @@ void showTransactionDetails(
                         duplicate: true,
                       );
                     },
-                    child: const Text('Duplicate'),
+                    child: Text(context.tr('Duplicate', 'إنشاء نسخة')),
                   ),
                   TextButton(
                     onPressed: () async {
                       if (!await confirmAction(
                         context,
-                        'Delete transaction?',
-                        'Balances and reports will be recalculated.',
-                        'Delete',
+                        context.tr('Delete transaction?', 'حذف المعاملة؟'),
+                        context.tr(
+                          'Balances and reports will be recalculated.',
+                          'سيُعاد حساب الأرصدة والتقارير.',
+                        ),
+                        context.tr('Delete', 'حذف'),
                       )) {
                         return;
                       }
@@ -505,12 +574,14 @@ void showTransactionDetails(
                       } catch (error) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(userError(error))),
+                            SnackBar(
+                              content: Text(context.localizeUserError(error)),
+                            ),
                           );
                         }
                       }
                     },
-                    child: const Text('Delete'),
+                    child: Text(context.tr('Delete', 'حذف')),
                   ),
                 ],
               ),
@@ -637,20 +708,24 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
         destinationCurrency != null &&
         destinationCurrency != currency;
     final categories = {
-      for (final name in widget.snapshot.categories) name: name,
+      for (final name in widget.snapshot.categories)
+        name: context.categoryLabel(name),
     };
     return EditorFrame(
       title: widget.duplicate
-          ? 'Duplicate transaction'
+          ? context.tr('Duplicate transaction', 'إنشاء نسخة من المعاملة')
           : widget.entry == null
-          ? 'New transaction'
-          : 'Edit transaction',
-      action: 'Save transaction',
+          ? context.tr('New transaction', 'معاملة جديدة')
+          : context.tr('Edit transaction', 'تعديل المعاملة'),
+      action: context.tr('Save transaction', 'حفظ المعاملة'),
       fields: [
         ChoiceField(
-          label: 'Transaction type',
+          label: context.tr('Transaction type', 'نوع المعاملة'),
           value: kind,
-          options: {for (final value in EntryKind.values) value: value.label},
+          options: {
+            for (final value in EntryKind.values)
+              value: context.entryKindLabel(value),
+          },
           onChanged: (value) {
             if (value == null) return;
             setState(() {
@@ -665,7 +740,7 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
           },
         ),
         ChoiceField(
-          label: 'Account',
+          label: context.tr('Account', 'الحساب'),
           value: sourceId,
           options: {
             for (final item in active)
@@ -680,8 +755,11 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
         if (kind.acceptsDestination)
           ChoiceField(
             label: kind.requiresDestination
-                ? 'Destination account'
-                : 'Destination account (optional)',
+                ? context.tr('Destination account', 'الحساب المستلِم')
+                : context.tr(
+                    'Destination account (optional)',
+                    'الحساب المستلِم (اختياري)',
+                  ),
             value: destinationId,
             options: options,
             onChanged: (value) => setState(() {
@@ -692,25 +770,30 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
         AmountField(
           controller: amount,
           currency: currency,
-          label: exchange ? 'Amount sent' : 'Amount',
+          label: exchange
+              ? context.tr('Amount sent', 'المبلغ المُرسَل')
+              : context.tr('Amount', 'المبلغ'),
           signed: kind == EntryKind.adjustment,
         ),
         if (exchange)
           AmountField(
             controller: received,
             currency: destinationCurrency,
-            label: 'Amount received',
+            label: context.tr('Amount received', 'المبلغ المستلَم'),
           ),
         TextField(
           controller: title,
-          decoration: const InputDecoration(
-            labelText: 'Description or merchant (optional)',
+          decoration: InputDecoration(
+            labelText: context.tr(
+              'Description or merchant (optional)',
+              'الوصف أو التاجر (اختياري)',
+            ),
           ),
         ),
         if ((kind.affectsSpending || kind == EntryKind.income) &&
             splits.isEmpty)
           ChoiceField(
-            label: 'Category (optional)',
+            label: context.tr('Category (optional)', 'الفئة (اختيارية)'),
             value: category,
             options: categories,
             onChanged: (value) => setState(() => category = value),
@@ -722,7 +805,7 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
               children: [
                 Expanded(
                   child: ChoiceField(
-                    label: 'Split category',
+                    label: context.tr('Split category', 'فئة الجزء'),
                     value: split.category,
                     options: categories,
                     onChanged: (value) =>
@@ -743,25 +826,29 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
                       (_) => split.amount.dispose(),
                     );
                   },
-                  tooltip: 'Remove split',
+                  tooltip: context.tr('Remove split', 'إزالة الجزء'),
                   icon: const Icon(Icons.close),
                 ),
               ],
             ),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               onPressed: () => setState(
                 () =>
                     splits.add(_SplitField(category, TextEditingController())),
               ),
               icon: const Icon(Icons.call_split),
-              label: const Text('Add category split'),
+              label: Text(
+                context.tr('Add category split', 'تقسيم المبلغ على فئات'),
+              ),
             ),
           ),
         ],
         DateField(
-          label: canRepeat && monthly ? 'First date' : 'Posting date',
+          label: canRepeat && monthly
+              ? context.tr('First date', 'تاريخ أول معاملة')
+              : context.tr('Posting date', 'تاريخ التسجيل'),
           value: date,
           lastDate: canRepeat && monthly ? null : DateTime.now(),
           onChanged: (value) {
@@ -771,9 +858,12 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
         if (canRepeat)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Repeat monthly'),
-            subtitle: const Text(
-              'Finora records due entries when you open the app.',
+            title: Text(context.tr('Repeat monthly', 'التكرار شهرياً')),
+            subtitle: Text(
+              context.tr(
+                'Finora records due entries when you open the app.',
+                'يسجّل Finora المعاملات المستحقة عند فتح التطبيق.',
+              ),
             ),
             value: monthly,
             onChanged: (value) => setState(() {
@@ -785,12 +875,16 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
           controller: notes,
           minLines: 1,
           maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Notes (optional)'),
+          decoration: InputDecoration(
+            labelText: context.tr('Notes (optional)', 'ملاحظات (اختيارية)'),
+          ),
         ),
       ],
       onSave: () async {
         final source = sourceId;
-        if (source == null) throw ArgumentError('Choose an account.');
+        if (source == null) {
+          throw ArgumentError(context.tr('Choose an account.', 'اختر حساباً.'));
+        }
         final entry = Entry(
           id: widget.duplicate ? newId.v4() : widget.entry?.id ?? newId.v4(),
           accountId: source,
@@ -814,7 +908,10 @@ class _EntryEditorState extends ConsumerState<EntryEditor> {
                     Split(
                       item.category ??
                           (throw ArgumentError(
-                            'Choose a category for each split.',
+                            context.tr(
+                              'Choose a category for each split.',
+                              'اختر فئة لكل جزء من المبلغ.',
+                            ),
                           )),
                       parseMinor(item.amount.text, currency),
                     ),

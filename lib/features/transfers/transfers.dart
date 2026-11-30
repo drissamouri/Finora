@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -32,9 +33,14 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final schedules = ref.watch(recurringProvider);
     final today = dayOnly(DateTime.now());
     final theme = Theme.of(context);
+    final locale = context.finoraDateLocale;
     return snapshot.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text('Could not load transfers.')),
+      error: (_, _) => Center(
+        child: Text(
+          context.tr('Could not load transfers.', 'تعذّر تحميل التحويلات.'),
+        ),
+      ),
       data: (snapshot) {
         final accounts = {for (final item in snapshot.accounts) item.id: item};
         final posted = snapshot.entries
@@ -47,18 +53,34 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
         return PageBody(
           children: [
             if (snapshot.accounts.where((item) => !item.archived).length < 2)
-              const GlassPanel(
-                child: Text('Add two active accounts to make a transfer.'),
+              GlassPanel(
+                child: Text(
+                  context.tr(
+                    'Add two active accounts to make a transfer.',
+                    'أضف حسابين نشطين لإجراء تحويل.',
+                  ),
+                ),
               ),
             GlassPanel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Monthly schedules', style: theme.textTheme.titleLarge),
+                  Text(
+                    context.tr(
+                      'Monthly schedules',
+                      'التحويلات الشهرية المجدولة',
+                    ),
+                    style: theme.textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 8),
                   schedules.when(
                     loading: () => const LinearProgressIndicator(),
-                    error: (_, _) => const Text('Could not load schedules.'),
+                    error: (_, _) => Text(
+                      context.tr(
+                        'Could not load schedules.',
+                        'تعذّر تحميل التحويلات المجدولة.',
+                      ),
+                    ),
                     data: (state) {
                       final rules = state.rules
                           .where(
@@ -70,7 +92,12 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                           )
                           .toList();
                       if (rules.isEmpty) {
-                        return const Text('No monthly transfers scheduled.');
+                        return Text(
+                          context.tr(
+                            'No monthly transfers scheduled.',
+                            'لا توجد تحويلات شهرية مجدولة.',
+                          ),
+                        );
                       }
                       return Column(
                         children: [
@@ -93,23 +120,26 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Posted transfers', style: theme.textTheme.titleLarge),
+                  Text(
+                    context.tr('Posted transfers', 'التحويلات المسجّلة'),
+                    style: theme.textTheme.titleLarge,
+                  ),
                   Row(
                     children: [
                       IconButton(
-                        tooltip: 'Previous month',
+                        tooltip: context.tr('Previous month', 'الشهر السابق'),
                         icon: const Icon(Icons.chevron_left),
                         onPressed: () => moveMonth(-1),
                       ),
                       Expanded(
                         child: Text(
-                          DateFormat.yMMMM().format(month),
+                          DateFormat.yMMMM(locale).format(month),
                           style: theme.textTheme.titleMedium,
                           textAlign: TextAlign.center,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Next month',
+                        tooltip: context.tr('Next month', 'الشهر التالي'),
                         icon: const Icon(Icons.chevron_right),
                         onPressed: month.isBefore(monthOnly(today))
                             ? () => moveMonth(1)
@@ -118,21 +148,25 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     ],
                   ),
                   if (posted.isEmpty)
-                    const Text('No transfers posted this month.')
+                    Text(
+                      context.tr(
+                        'No transfers posted this month.',
+                        'لا توجد تحويلات مسجّلة هذا الشهر.',
+                      ),
+                    )
                   else
                     for (final entry in posted.take(limit))
                       EntryTile(
                         entry: entry,
                         snapshot: snapshot,
                         subtitle:
-                            '${DateFormat.MMMd().format(entry.date)} · '
-                            '${accounts[entry.accountId]!.name} → '
-                            '${accounts[entry.destinationId]!.name}',
+                            '${DateFormat.MMMd(locale).format(entry.date)} · '
+                            '${transferRoute(context, accounts[entry.accountId]!.name, accounts[entry.destinationId]!.name)}',
                       ),
                   if (posted.length > limit)
                     TextButton(
                       onPressed: () => setState(() => limit += 60),
-                      child: const Text('Show more'),
+                      child: Text(context.tr('Show more', 'عرض المزيد')),
                     ),
                 ],
               ),
@@ -170,22 +204,36 @@ class _TransferScheduleTile extends StatelessWidget {
             .where((date) => !state.isPosted(rule, date))
             .firstOrNull;
     final amount = formatMinor(rule.minor, source.currency);
-    final received = rule.destinationMinor;
+    final received = rule.destinationMinor == null
+        ? null
+        : formatMinor(rule.destinationMinor!, destination.currency);
+    final amounts = received == null
+        ? amount
+        : context.tr(
+            '$amount → $received',
+            'المُرسَل $amount · المستلَم $received',
+          );
+    final nextDate = next == null
+        ? null
+        : DateFormat.yMMMd(context.finoraDateLocale).format(next);
     final status = !rule.active
-        ? 'Paused'
+        ? context.tr('Paused', 'متوقف مؤقتاً')
         : source.archived || destination.archived
-        ? 'Account archived'
-        : next == null
-        ? 'Ended'
-        : 'Next ${DateFormat.yMMMd().format(next)}';
+        ? context.tr('Account archived', 'الحساب مؤرشف')
+        : nextDate == null
+        ? context.tr('Ended', 'انتهى الجدول')
+        : context.tr('Next $nextDate', 'التالي $nextDate');
+    final funding = rule.goalId == null
+        ? ''
+        : context.tr('Goal funding · ', 'تمويل الهدف · ');
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.event_repeat),
       title: Text(rule.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${source.name} → ${destination.name}\n'
-        '$amount${received == null ? '' : ' → ${formatMinor(received, destination.currency)}'}\n'
-        '${rule.goalId == null ? '' : 'Goal funding · '}$status',
+        '${transferRoute(context, source.name, destination.name)}\n'
+        '$amounts\n'
+        '$funding$status',
       ),
     );
   }

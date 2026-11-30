@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -52,18 +53,18 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: 'Previous month',
+                    tooltip: context.tr('Previous month', 'الشهر السابق'),
                     icon: const Icon(Icons.chevron_left),
                     onPressed: () => setState(
                       () => month = DateTime(month.year, month.month - 1),
                     ),
                   ),
                   Text(
-                    DateFormat.yMMMM().format(month),
+                    DateFormat.yMMMM(context.finoraDateLocale).format(month),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   IconButton(
-                    tooltip: 'Next month',
+                    tooltip: context.tr('Next month', 'الشهر التالي'),
                     icon: const Icon(Icons.chevron_right),
                     onPressed: () => setState(
                       () => month = DateTime(month.year, month.month + 1),
@@ -74,16 +75,22 @@ class _BudgetsPageState extends ConsumerState<BudgetsPage> {
               FilledButton.icon(
                 onPressed: edit,
                 icon: const Icon(Icons.add),
-                label: const Text('Set a limit'),
+                label: Text(context.tr('Set a limit', 'تعيين حد للإنفاق')),
               ),
             ],
           ),
         ),
         if (budgets.isEmpty)
-          const EmptyPanel(
+          EmptyPanel(
             icon: Icons.donut_small_outlined,
-            title: 'No budgets for this month',
-            detail: 'Set an overall spending limit or give a category its own budget.',
+            title: context.tr(
+              'No budgets for this month',
+              'لا توجد ميزانيات لهذا الشهر',
+            ),
+            detail: context.tr(
+              'Set an overall spending limit or give a category its own budget.',
+              'عيّن حدًا للإنفاق الإجمالي أو حدّد ميزانية لفئة معيّنة.',
+            ),
           )
         else
           for (final budget in budgets)
@@ -113,6 +120,13 @@ class _BudgetCard extends ConsumerWidget {
     final color = result.remaining < 0
         ? negative(context)
         : Theme.of(context).colorScheme.primary;
+    final spent = formatMinor(actual, budget.currency);
+    final limit = formatMinor(budget.limit, budget.currency);
+    final remaining = formatMinor(result.remaining.abs(), budget.currency);
+    final status = result.remaining < 0
+        ? context.tr('over budget', 'فوق الميزانية')
+        : context.tr('remaining', 'متبقٍ');
+    final utilization = (result.utilization * 100).toStringAsFixed(1);
     return GlassPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,24 +135,30 @@ class _BudgetCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  budget.category,
+                  _categoryLabel(context, budget.category),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               IconButton(
                 onPressed: onEdit,
-                tooltip: 'Edit budget',
+                tooltip: context.tr('Edit budget', 'تعديل الميزانية'),
                 icon: const Icon(Icons.edit_outlined),
               ),
               IconButton(
-                tooltip: 'Delete budget',
+                tooltip: context.tr('Delete budget', 'حذف الميزانية'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
                   if (!await confirmAction(
                     context,
-                    'Delete this budget?',
-                    'The spending limit for this month will be removed.',
-                    'Delete',
+                    context.tr(
+                      'Delete this budget?',
+                      'هل تريد حذف هذه الميزانية؟',
+                    ),
+                    context.tr(
+                      'The spending limit for this month will be removed.',
+                      'سيُحذف حد الإنفاق لهذا الشهر.',
+                    ),
+                    context.tr('Delete', 'حذف'),
                   )) {
                     return;
                   }
@@ -150,9 +170,16 @@ class _BudgetCard extends ConsumerWidget {
                     await repository.deleteBudget(budget);
                   } catch (error) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(userError(error))));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context.tr(
+                              userError(error),
+                              'تعذّر حذف الميزانية. حاول مرة أخرى.',
+                            ),
+                          ),
+                        ),
+                      );
                     }
                   }
                 },
@@ -161,7 +188,10 @@ class _BudgetCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${formatMinor(actual, budget.currency)} spent of ${formatMinor(budget.limit, budget.currency)}',
+            context.tr(
+              '$spent spent of $limit',
+              'تم إنفاق $spent من أصل $limit',
+            ),
           ),
           const SizedBox(height: 8),
           LinearProgressIndicator(
@@ -169,12 +199,14 @@ class _BudgetCard extends ConsumerWidget {
             color: color,
             minHeight: 7,
             borderRadius: BorderRadius.circular(8),
-            semanticsLabel: 'Budget used',
+            semanticsLabel: context.tr('Budget used', 'الميزانية المستخدمة'),
           ),
           const SizedBox(height: 8),
           Text(
-            '${formatMinor(result.remaining.abs(), budget.currency)} ${result.remaining < 0 ? 'over budget' : 'remaining'}'
-            ' · ${(result.utilization * 100).toStringAsFixed(1)}% used',
+            context.tr(
+              '$remaining $status · $utilization% used',
+              '$status $remaining · استُخدم $utilization٪',
+            ),
             style: TextStyle(color: color),
           ),
         ],
@@ -212,37 +244,45 @@ class _BudgetEditorState extends ConsumerState<BudgetEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => EditorFrame(
-    title: 'Spending limit · ${DateFormat.yMMM().format(widget.month)}',
-    action: 'Save budget',
-    fields: [
-      ChoiceField<String>(
-        label: 'Budget category',
-        value: category,
-        options: {
-          for (final item in [overallCategory, ...widget.snapshot.categories])
-            item: item,
-        },
-        onChanged: widget.budget != null
-            ? null
-            : (value) {
-                if (value != null) setState(() => category = value);
-              },
-      ),
-      AmountField(
-        controller: amount,
-        currency: widget.snapshot.currency,
-        label: 'Monthly limit',
-      ),
-    ],
-    onSave: () async {
-      final repository = await ref.read(repositoryProvider.future);
-      await repository.saveBudget(
-        widget.snapshot.currency,
-        category,
-        widget.month,
-        parseMinor(amount.text, widget.snapshot.currency),
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final date = DateFormat.yMMM(context.finoraDateLocale).format(widget.month);
+    return EditorFrame(
+      title: context.tr('Spending limit · $date', 'حد الإنفاق · $date'),
+      action: context.tr('Save budget', 'حفظ الميزانية'),
+      fields: [
+        ChoiceField<String>(
+          label: context.tr('Budget category', 'فئة الميزانية'),
+          value: category,
+          options: {
+            for (final item in [overallCategory, ...widget.snapshot.categories])
+              item: _categoryLabel(context, item),
+          },
+          onChanged: widget.budget != null
+              ? null
+              : (value) {
+                  if (value != null) setState(() => category = value);
+                },
+        ),
+        AmountField(
+          controller: amount,
+          currency: widget.snapshot.currency,
+          label: context.tr('Monthly limit', 'الحد الشهري'),
+        ),
+      ],
+      onSave: () async {
+        final repository = await ref.read(repositoryProvider.future);
+        await repository.saveBudget(
+          widget.snapshot.currency,
+          category,
+          widget.month,
+          parseMinor(amount.text, widget.snapshot.currency),
+        );
+      },
+    );
+  }
 }
+
+String _categoryLabel(BuildContext context, String category) =>
+    category == overallCategory
+    ? context.tr(overallCategory, 'الإنفاق الإجمالي')
+    : context.categoryLabel(category);

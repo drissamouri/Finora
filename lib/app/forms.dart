@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../core/money.dart';
 import 'glass.dart';
+import 'localization.dart';
 
 Future<T?> showEditor<T>(BuildContext context, Widget editor) {
   if (MediaQuery.sizeOf(context).width >= 720) {
@@ -65,7 +66,7 @@ class EditorFrame extends StatefulWidget {
 
 class _EditorFrameState extends State<EditorFrame> {
   bool busy = false;
-  String? error;
+  Object? error;
 
   Future<void> save() async {
     setState(() {
@@ -79,7 +80,7 @@ class _EditorFrameState extends State<EditorFrame> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = userError(exception);
+          error = exception;
         });
       }
     }
@@ -104,7 +105,7 @@ class _EditorFrameState extends State<EditorFrame> {
               ),
               IconButton(
                 onPressed: busy ? null : () => Navigator.pop(context),
-                tooltip: 'Close',
+                tooltip: context.tr('Close', 'إغلاق'),
                 icon: const Icon(Icons.close),
               ),
             ],
@@ -128,7 +129,10 @@ class _EditorFrameState extends State<EditorFrame> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Semantics(
                 liveRegion: true,
-                child: Text(error!, style: TextStyle(color: negative(context))),
+                child: Text(
+                  context.localizeUserError(error!),
+                  style: TextStyle(color: negative(context)),
+                ),
               ),
             ),
           FilledButton(
@@ -138,7 +142,11 @@ class _EditorFrameState extends State<EditorFrame> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(widget.action),
+                : Text(
+                    widget.action == 'Save'
+                        ? context.tr('Save', 'حفظ')
+                        : widget.action,
+                  ),
           ),
         ],
       ),
@@ -165,9 +173,15 @@ class AmountField extends StatelessWidget {
       signed: signed,
     ),
     inputFormatters: [
-      FilteringTextInputFormatter.allow(RegExp(r'[\d.,+\- \u00a0\u202f]')),
+      FilteringTextInputFormatter.allow(
+        RegExp(r'[\d\u0660-\u066C\u06F0-\u06F9.,+\-\u2212 \u00a0\u202f]'),
+      ),
     ],
-    decoration: InputDecoration(labelText: label, suffixText: currency),
+    textDirection: TextDirection.ltr,
+    decoration: InputDecoration(
+      labelText: label == 'Amount' ? context.tr('Amount', 'المبلغ') : label,
+      suffixText: currency,
+    ),
   );
 }
 
@@ -182,7 +196,7 @@ class CurrencyField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChoiceField(
-    label: 'Currency',
+    label: context.tr('Currency', 'العملة'),
     value: value,
     options: {for (final code in currencyDigits.keys) code: code},
     onChanged: (value) {
@@ -252,14 +266,14 @@ class DateField extends StatelessWidget {
           label: Text(
             value == null
                 ? label
-                : '$label · ${DateFormat.yMMMd().format(value!)}',
+                : '$label · ${DateFormat.yMMMd(context.finoraDateLocale).format(value!)}',
           ),
         ),
       ),
       if (optional && value != null)
         IconButton(
           onPressed: () => onChanged(null),
-          tooltip: 'Clear date',
+          tooltip: context.tr('Clear date', 'مسح التاريخ'),
           icon: const Icon(Icons.close),
         ),
     ],

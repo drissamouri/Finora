@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.0
+
+- Added Arabic with right-to-left layouts. Switch between English and Arabic during setup, at the PIN lock screen, or in Settings.
+- Added Arabic-Indic digit support for amounts and PINs.
+- Removed the Projected savings section from Analytics. Cash flow remains available.
+
 ## 0.6.0
 
 - Added a Transfers tab with monthly schedules, posted transfers, and transfer creation.

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/backup.dart';
 import '../../core/ledger.dart';
@@ -22,9 +23,15 @@ class DataPortability extends ConsumerWidget {
     Future<void> export({required bool json}) async {
       final allowed = await confirmAction(
         context,
-        'Export unencrypted data?',
-        'The file will contain readable financial records. Choose a private location.',
-        'Export',
+        context.tr(
+          "Export unencrypted data?",
+          'هل تريد تصدير بيانات غير مشفرة؟',
+        ),
+        context.tr(
+          "The file will contain readable financial records. Choose a private location.",
+          'سيحتوي الملف على سجلات مالية يمكن قراءتها. اختر مكانًا خاصًا.',
+        ),
+        context.tr("Export", 'تصدير'),
       );
       if (!allowed || !context.mounted) return;
       try {
@@ -90,9 +97,16 @@ class DataPortability extends ConsumerWidget {
               'finora-${dateKey(DateTime.now())}.${json ? 'json' : 'csv'}',
           bytes: Uint8List.fromList(utf8.encode(data)),
         );
-        if (uri != null && context.mounted) _message(context, 'Export saved.');
+        if (uri != null && context.mounted) {
+          _message(
+            context,
+            context.tr("Export saved.", 'تم حفظ الملف المصدّر.'),
+          );
+        }
       } catch (error) {
-        if (context.mounted) _message(context, userError(error));
+        if (context.mounted) {
+          _message(context, context.localizeUserError(error));
+        }
       }
     }
 
@@ -101,7 +115,7 @@ class DataPortability extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Data and backups',
+            context.tr("Data and backups", 'البيانات والنسخ الاحتياطية'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
@@ -113,13 +127,18 @@ class DataPortability extends ConsumerWidget {
                 OutlinedButton.icon(
                   onPressed: () => chooseCsv(context, snapshot),
                   icon: const Icon(Icons.upload_file),
-                  label: const Text('Import CSV'),
+                  label: Text(context.tr("Import CSV", 'استيراد CSV')),
                 ),
               FilledButton.tonalIcon(
                 onPressed: () =>
                     showEditor<bool>(context, const BackupEditor()),
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('Create encrypted backup'),
+                label: Text(
+                  context.tr(
+                    "Create encrypted backup",
+                    'إنشاء نسخة احتياطية مشفرة',
+                  ),
+                ),
               ),
               OutlinedButton.icon(
                 onPressed: () async {
@@ -151,19 +170,23 @@ class DataPortability extends ConsumerWidget {
                       );
                     }
                   } catch (error) {
-                    if (context.mounted) _message(context, userError(error));
+                    if (context.mounted) {
+                      _message(context, context.localizeUserError(error));
+                    }
                   }
                 },
                 icon: const Icon(Icons.restore),
-                label: const Text('Restore backup'),
+                label: Text(
+                  context.tr("Restore backup", 'استعادة نسخة احتياطية'),
+                ),
               ),
               OutlinedButton(
                 onPressed: () => export(json: false),
-                child: const Text('Export CSV'),
+                child: Text(context.tr("Export CSV", 'تصدير CSV')),
               ),
               OutlinedButton(
                 onPressed: () => export(json: true),
-                child: const Text('Export JSON'),
+                child: Text(context.tr("Export JSON", 'تصدير JSON')),
               ),
             ],
           ),
@@ -204,9 +227,14 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
     final source = widget.bytes;
     return EditorFrame(
       title: source == null
-          ? 'Create encrypted backup'
-          : 'Restore encrypted backup',
-      action: source == null ? 'Save backup' : 'Restore backup',
+          ? context.tr("Create encrypted backup", 'إنشاء نسخة احتياطية مشفرة')
+          : context.tr(
+              "Restore encrypted backup",
+              'استعادة نسخة احتياطية مشفرة',
+            ),
+      action: source == null
+          ? context.tr("Save backup", 'حفظ النسخة الاحتياطية')
+          : context.tr("Restore backup", 'استعادة نسخة احتياطية'),
       fields: [
         TextField(
           controller: password,
@@ -215,20 +243,31 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
           autocorrect: false,
           decoration: InputDecoration(
             labelText: source == null
-                ? 'Backup password (12 or more characters)'
-                : 'Backup password',
+                ? context.tr(
+                    "Backup password (12 or more characters)",
+                    'كلمة مرور النسخة الاحتياطية (١٢ حرفًا أو أكثر)',
+                  )
+                : context.tr("Backup password", 'كلمة مرور النسخة الاحتياطية'),
           ),
         ),
         if (source != null)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Replace current data with this backup'),
+            title: Text(
+              context.tr(
+                "Replace current data with this backup",
+                'استبدال البيانات الحالية بهذه النسخة',
+              ),
+            ),
             value: confirm,
             onChanged: (value) => setState(() => confirm = value ?? false),
           )
         else
-          const Text(
-            'Keep the password somewhere safe. You’ll need it to restore this file.',
+          Text(
+            context.tr(
+              "Keep the password somewhere safe. You’ll need it to restore this file.",
+              'احتفظ بكلمة المرور في مكان آمن. ستحتاج إليها لاستعادة هذا الملف.',
+            ),
           ),
       ],
       onSave: () async {
@@ -241,7 +280,12 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
             );
           }
           await backup.restore(source, password.text);
-          if (context.mounted) _message(context, 'Backup restored.');
+          if (context.mounted) {
+            _message(
+              context,
+              context.tr("Backup restored.", 'تمت استعادة النسخة الاحتياطية.'),
+            );
+          }
         } else {
           final encrypted = await backup.create(password.text);
           final uri = await FilePicker.saveFile(
@@ -249,7 +293,13 @@ class _BackupEditorState extends ConsumerState<BackupEditor> {
             bytes: encrypted,
           );
           if (uri != null && context.mounted) {
-            _message(context, 'Encrypted backup saved.');
+            _message(
+              context,
+              context.tr(
+                "Encrypted backup saved.",
+                'تم حفظ النسخة الاحتياطية المشفرة.',
+              ),
+            );
           }
         }
       },

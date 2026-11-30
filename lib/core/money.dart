@@ -23,10 +23,25 @@ const maxMinor = 9999999999999;
 
 bool validMinor(int value) => value >= -maxMinor && value <= maxMinor;
 
+String normalizeDigits(String input) => String.fromCharCodes(
+  input.runes.map(
+    (rune) => switch (rune) {
+      >= 0x0660 && <= 0x0669 => rune - 0x0660 + 0x30,
+      >= 0x06F0 && <= 0x06F9 => rune - 0x06F0 + 0x30,
+      _ => rune,
+    },
+  ),
+);
+
 int parseMinor(String input, String currency) {
   final digits = currencyDigits[currency];
   if (digits == null) throw const FormatException('Unsupported currency.');
-  final text = input.trim().replaceAll(RegExp(r'[ \u00a0\u202f]'), '');
+  final text = normalizeDigits(input)
+      .trim()
+      .replaceAll(RegExp(r'[ \u00a0\u202f]'), '')
+      .replaceAll('٫', '.')
+      .replaceAll('−', '-')
+      .replaceAllMapped(RegExp(r'(?<=\d)٬(?=\d{3}(?:٬|[.,]|$))'), (_) => '');
   final match = RegExp(r'^([+-]?)(\d+)(?:[.,](\d+))?$').firstMatch(text);
   if (match == null) throw const FormatException('Enter a valid amount.');
   final fraction = match[3] ?? '';

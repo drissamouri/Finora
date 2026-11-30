@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/csv_import.dart';
 import '../../core/ledger.dart';
@@ -16,7 +17,14 @@ import '../../core/repository.dart';
 Future<void> chooseCsv(BuildContext context, LedgerSnapshot snapshot) async {
   if (snapshot.accounts.every((account) => account.archived)) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Add an active account to import into.')),
+      SnackBar(
+        content: Text(
+          context.tr(
+            "Add an active account to import into.",
+            'أضف حسابًا نشطًا لاستيراد المعاملات إليه.',
+          ),
+        ),
+      ),
     );
     return;
   }
@@ -43,8 +51,9 @@ Future<void> chooseCsv(BuildContext context, LedgerSnapshot snapshot) async {
     }
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(userError(error))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.localizeUserError(error))));
     }
   }
 }
@@ -120,7 +129,8 @@ class _CsvImportEditorState extends ConsumerState<_CsvImportEditor> {
   Widget build(BuildContext context) {
     final columns = {
       for (final (index, value) in widget.file.headers.indexed)
-        index: '${index + 1}. ${value.isEmpty ? 'Unnamed column' : value}',
+        index:
+            '${index + 1}. ${value.isEmpty ? context.tr('Unnamed column', 'عمود بلا اسم') : value}',
     };
     Widget field(
       String label,
@@ -131,18 +141,28 @@ class _CsvImportEditorState extends ConsumerState<_CsvImportEditor> {
       return ChoiceField<int>(
         label: label,
         value: selected ?? (optional ? -1 : null),
-        options: {if (optional) -1: 'Use default', ...columns},
+        options: {
+          if (optional)
+            -1: context.tr("Use default", 'استخدام الإعداد الافتراضي'),
+          ...columns,
+        },
         onChanged: (value) => change(() => update(value == -1 ? null : value)),
       );
     }
 
     final result = preview;
     return EditorFrame(
-      title: 'Import transactions from CSV',
-      action: 'Import reviewed rows',
+      title: context.tr(
+        "Import transactions from CSV",
+        'استيراد المعاملات من CSV',
+      ),
+      action: context.tr("Import reviewed rows", 'استيراد الصفوف المراجعة'),
       fields: [
         ChoiceField<LedgerAccount>(
-          label: 'Import into account',
+          label: context.tr(
+            "Import into account",
+            'الحساب الذي سيستقبل المعاملات',
+          ),
           value: account,
           options: {
             for (final item in accounts)
@@ -152,36 +172,61 @@ class _CsvImportEditorState extends ConsumerState<_CsvImportEditor> {
             if (value != null) change(() => account = value);
           },
         ),
-        field('Date column', date, (value) => date = value, optional: false),
+        field(
+          context.tr("Date column", 'عمود التاريخ'),
+          date,
+          (value) => date = value,
+          optional: false,
+        ),
         ChoiceField<String>(
-          label: 'Date format',
+          label: context.tr("Date format", 'تنسيق التاريخ'),
           value: dateFormat,
-          options: const {
-            'yyyy-MM-dd': 'Year-month-day',
-            'dd/MM/yyyy': 'Day/month/year',
-            'MM/dd/yyyy': 'Month/day/year',
-            'dd-MM-yyyy': 'Day-month-year',
+          options: {
+            'yyyy-MM-dd': context.tr("Year-month-day", 'سنة-شهر-يوم'),
+            'dd/MM/yyyy': context.tr("Day/month/year", 'يوم/شهر/سنة'),
+            'MM/dd/yyyy': context.tr("Month/day/year", 'شهر/يوم/سنة'),
+            'dd-MM-yyyy': context.tr("Day-month-year", 'يوم-شهر-سنة'),
           },
           onChanged: (value) {
             if (value != null) change(() => dateFormat = value);
           },
         ),
         field(
-          'Amount column',
+          context.tr("Amount column", 'عمود المبلغ'),
           amount,
           (value) => amount = value,
           optional: false,
         ),
-        field('Description column', title, (value) => title = value),
-        field('Type column', kind, (value) => kind = value),
-        field('Currency column', currency, (value) => currency = value),
-        field('Category column', category, (value) => category = value),
+        field(
+          context.tr("Description column", 'عمود الوصف'),
+          title,
+          (value) => title = value,
+        ),
+        field(
+          context.tr("Type column", 'عمود النوع'),
+          kind,
+          (value) => kind = value,
+        ),
+        field(
+          context.tr("Currency column", 'عمود العملة'),
+          currency,
+          (value) => currency = value,
+        ),
+        field(
+          context.tr("Category column", 'عمود الفئة'),
+          category,
+          (value) => category = value,
+        ),
         ChoiceField<String>(
-          label: 'Category for unmatched rows',
+          label: context.tr(
+            "Category for unmatched rows",
+            'فئة الصفوف غير المطابقة',
+          ),
           value: fallback ?? '',
           options: {
-            '': 'Uncategorized',
-            for (final item in widget.snapshot.categories) item: item,
+            '': context.tr("Uncategorized", 'بلا فئة'),
+            for (final item in widget.snapshot.categories)
+              item: context.categoryLabel(item),
           },
           onChanged: (value) =>
               change(() => fallback = value == '' ? null : value),
@@ -189,31 +234,50 @@ class _CsvImportEditorState extends ConsumerState<_CsvImportEditor> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: positiveIsIncome,
-          title: const Text('Positive amounts are income'),
-          subtitle: const Text('Applies when a row has no transaction type.'),
+          title: Text(
+            context.tr("Positive amounts are income", 'المبالغ الموجبة دخل'),
+          ),
+          subtitle: Text(
+            context.tr(
+              "Applies when a row has no transaction type.",
+              'ينطبق عندما لا يحتوي الصف على نوع معاملة.',
+            ),
+          ),
           onChanged: (value) => change(() => positiveIsIncome = value),
         ),
         OutlinedButton.icon(
           onPressed: inspect,
           icon: const Icon(Icons.preview_outlined),
-          label: const Text('Preview import'),
+          label: Text(context.tr("Preview import", 'معاينة الاستيراد')),
         ),
         if (error != null)
-          Text(error!, style: TextStyle(color: negative(context))),
+          Text(
+            context.localizeMessage(error!),
+            style: TextStyle(color: negative(context)),
+          ),
         if (result != null) ...[
           Text(
-            '${result.ready.length} ready · ${result.duplicates} possible duplicates · ${result.errors.length} errors',
+            context.tr(
+              '${result.ready.length} ready · ${result.duplicates} possible duplicates · ${result.errors.length} errors',
+              '${result.ready.length} جاهزة · ${result.duplicates} مكررة محتملة · ${result.errors.length} أخطاء',
+            ),
           ),
-          const Text(
-            'Import skips duplicate and invalid rows. Check the sample before saving.',
+          Text(
+            context.tr(
+              "Import skips duplicate and invalid rows. Check the sample before saving.",
+              'يتخطى الاستيراد الصفوف المكررة وغير الصالحة. راجع العينة قبل الحفظ.',
+            ),
           ),
           for (final entry in result.ready.take(8))
             Text(
-              '${dateKey(entry.date)} · ${entry.title} · ${entry.kind.label} · ${formatMinor(entry.minor, account.currency)}',
+              '${dateKey(entry.date)} · ${entry.title} · ${context.entryKindLabel(entry.kind)} · ${formatMinor(entry.minor, account.currency)}',
             ),
           for (final issue in result.errors.take(8))
             Text(
-              'Record ${issue.row} · ${issue.why}',
+              context.tr(
+                'Record ${issue.row} · ${issue.why}',
+                'السجل ${issue.row} · ${context.localizeMessage(issue.why)}',
+              ),
               style: TextStyle(color: negative(context)),
             ),
         ],
@@ -228,7 +292,14 @@ class _CsvImportEditorState extends ConsumerState<_CsvImportEditor> {
         final count = await repository.importEntries(result.ready);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$count transactions imported.')),
+            SnackBar(
+              content: Text(
+                context.tr(
+                  '$count transactions imported.',
+                  'تم استيراد المعاملات. العدد: $count.',
+                ),
+              ),
+            ),
           );
         }
       },

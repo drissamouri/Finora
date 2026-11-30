@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/planning.dart';
@@ -50,6 +51,7 @@ class _GoalSimulatorState extends State<GoalSimulator> {
   Widget build(BuildContext context) {
     final currency = widget.goal.currency;
     final colors = Theme.of(context).colorScheme;
+    final locale = context.finoraDateLocale;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(22),
       child: Column(
@@ -60,13 +62,13 @@ class _GoalSimulatorState extends State<GoalSimulator> {
             children: [
               Expanded(
                 child: Text(
-                  'Savings simulator',
+                  context.tr('Savings simulator', 'محاكي الادخار'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                tooltip: 'Close',
+                tooltip: context.tr('Close', 'إغلاق'),
                 icon: const Icon(Icons.close),
               ),
             ],
@@ -75,31 +77,31 @@ class _GoalSimulatorState extends State<GoalSimulator> {
           AmountField(
             controller: initial,
             currency: currency,
-            label: 'Starting amount',
+            label: context.tr('Starting amount', 'المبلغ الابتدائي'),
           ),
           const SizedBox(height: 10),
           AmountField(
             controller: target,
             currency: currency,
-            label: 'Target amount',
+            label: context.tr('Target amount', 'المبلغ المستهدف'),
           ),
           const SizedBox(height: 10),
           AmountField(
             controller: amount,
             currency: currency,
-            label: 'Contribution amount',
+            label: context.tr('Contribution amount', 'مبلغ المساهمة'),
           ),
           const SizedBox(height: 10),
           ChoiceField(
-            label: 'Contribution frequency',
+            label: context.tr('Contribution frequency', 'وتيرة المساهمات'),
             value: cadence,
             options: {
-              for (final item in [
-                Cadence.weekly,
-                Cadence.fortnightly,
-                Cadence.monthly,
-              ])
-                item: item.label,
+              Cadence.weekly: context.tr(Cadence.weekly.label, 'أسبوعياً'),
+              Cadence.fortnightly: context.tr(
+                Cadence.fortnightly.label,
+                'كل أسبوعين',
+              ),
+              Cadence.monthly: context.tr(Cadence.monthly.label, 'شهرياً'),
             },
             onChanged: (value) {
               if (value != null) setState(() => cadence = value);
@@ -109,14 +111,20 @@ class _GoalSimulatorState extends State<GoalSimulator> {
           TextField(
             controller: rate,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Estimated annual interest',
-              suffixText: '%',
+            decoration: InputDecoration(
+              labelText: context.tr(
+                'Estimated annual interest',
+                'الفائدة السنوية المقدّرة',
+              ),
+              suffixText: context.tr('%', '٪'),
             ),
           ),
           const SizedBox(height: 10),
           DateField(
-            label: 'Compare with target date',
+            label: context.tr(
+              'Compare with target date',
+              'المقارنة بالتاريخ المستهدف',
+            ),
             value: due,
             optional: true,
             onChanged: (value) => setState(() => due = value),
@@ -135,8 +143,11 @@ class _GoalSimulatorState extends State<GoalSimulator> {
                     payment < 0 ||
                     interest < 0 ||
                     interest > 5000) {
-                  throw const FormatException(
-                    'Use a positive target, nonnegative amounts, and an annual rate from 0 to 50%.',
+                  throw FormatException(
+                    context.tr(
+                      'Use a positive target, nonnegative amounts, and an annual rate from 0 to 50%.',
+                      'أدخل مبلغاً مستهدفاً أكبر من الصفر ومبالغ غير سالبة ومعدل فائدة سنوياً من ٠ إلى ٥٠٪.',
+                    ),
                   );
                 }
                 final points = projectSavings(
@@ -149,6 +160,7 @@ class _GoalSimulatorState extends State<GoalSimulator> {
                 );
                 final end = points.last;
                 final reached = end.balance >= goal;
+                final completion = DateFormat.yMMMd(locale).format(end.date);
                 final divisor = math.pow(10, currencyDigits[currency] ?? 2);
                 final stride = math.max(1, points.length ~/ 48);
                 final chart = [
@@ -161,21 +173,35 @@ class _GoalSimulatorState extends State<GoalSimulator> {
                   children: [
                     Text(
                       reached
-                          ? 'Estimated completion · ${DateFormat.yMMMd().format(end.date)}'
-                          : 'The target is beyond the current projection.',
+                          ? context.tr(
+                              'Estimated completion · $completion',
+                              'الاكتمال المقدّر · $completion',
+                            )
+                          : context.tr(
+                              'The target is beyond the current projection.',
+                              'لن يتحقق الهدف ضمن المدة المتوقعة حالياً.',
+                            ),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     if (due != null && reached)
                       Text(
                         end.date.isAfter(dayOnly(due!))
-                            ? 'After your target date'
-                            : 'On or before your target date',
+                            ? context.tr(
+                                'After your target date',
+                                'بعد التاريخ المستهدف',
+                              )
+                            : context.tr(
+                                'On or before your target date',
+                                'في التاريخ المستهدف أو قبله',
+                              ),
                       ),
                     if (points.length > 1) ...[
                       const SizedBox(height: 12),
                       Semantics(
-                        label:
-                            'Projected ending allocation ${formatMinor(end.balance, currency)}',
+                        label: context.tr(
+                          'Projected ending allocation ${formatMinor(end.balance, currency)}',
+                          'المبلغ المتوقع عند نهاية المحاكاة ${formatMinor(end.balance, currency)}',
+                        ),
                         child: SizedBox(
                           height: 130,
                           child: LineChart(
@@ -208,14 +234,24 @@ class _GoalSimulatorState extends State<GoalSimulator> {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    const Text(
-                      'This projection assumes fixed contributions and prorated interest. Changes here are for the projection only.',
+                    Text(
+                      context.tr(
+                        'This projection assumes fixed contributions and prorated interest. Changes here are for the projection only.',
+                        'يفترض هذا التوقع مساهمات ثابتة وفائدة محسوبة حسب المدة. التغييرات هنا مخصصة للمحاكاة فقط.',
+                      ),
                     ),
                   ],
                 );
               } on FormatException catch (error) {
                 return Text(
-                  error.message,
+                  context.tr(error.message, switch (error.message) {
+                    'Unsupported currency.' => 'العملة غير مدعومة.',
+                    'Enter a valid amount.' => 'أدخل مبلغاً صالحاً.',
+                    'Amount is too large.' => 'المبلغ أكبر من الحد المسموح.',
+                    final message when message.startsWith('Use at most ') =>
+                      'استخدم عدداً من المنازل العشرية يناسب العملة.',
+                    _ => error.message,
+                  }),
                   style: TextStyle(color: negative(context)),
                 );
               }

@@ -1,5 +1,9 @@
 import 'dart:ui';
 
+import 'localization.dart';
+
+export 'localization.dart' show userError;
+
 import 'package:material_ui/material_ui.dart';
 
 class Brand {
@@ -715,7 +719,7 @@ Future<bool> confirmAction(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+            child: Text(dialog.tr('Cancel', 'إلغاء')),
           ),
           FilledButton(
             style: destructive
@@ -731,10 +735,3 @@ Future<bool> confirmAction(
       ),
     ) ??
     false;
-
-String userError(Object error) => switch (error) {
-  FormatException(:final message) => message,
-  ArgumentError(:final message) =>
-    message?.toString() ?? 'Some values need attention.',
-  _ => 'Finora could not save the change. Try again.',
-};

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -26,13 +27,14 @@ class PlannerPage extends ConsumerWidget {
 }
 
 enum _Scenario {
-  conservative('Conservative'),
-  expected('Expected'),
-  optimistic('Optimistic'),
-  custom('Custom');
+  conservative('Conservative', 'متحفّظ'),
+  expected('Expected', 'متوقّع'),
+  optimistic('Optimistic', 'متفائل'),
+  custom('Custom', 'مخصّص');
 
-  const _Scenario(this.label);
-  final String label;
+  const _Scenario(this.english, this.arabic);
+  final String english, arabic;
+  String label(BuildContext context) => context.tr(english, arabic);
 }
 
 class ForecastEditor extends ConsumerStatefulWidget {
@@ -222,19 +224,29 @@ class _ForecastEditorState extends ConsumerState<ForecastEditor> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('What-if forecast', style: theme.textTheme.titleLarge),
+              Text(
+                context.tr('What-if forecast', 'توقعات حسب السيناريو'),
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: 6),
               Text(
                 historicMonths == 0
-                    ? 'Enter your monthly assumptions to start a hypothetical projection.'
-                    : 'Presets use your last $historicMonths closed month(s) with income or spending. Edit the assumptions to explore changes.',
+                    ? context.tr(
+                        'Enter your monthly assumptions to start a hypothetical projection.',
+                        'أدخل افتراضاتك الشهرية لبدء توقعاتك.',
+                      )
+                    : context.tr(
+                        'Presets use your last $historicMonths closed month(s) with income or spending. Edit the assumptions to explore changes.',
+                        'تستند السيناريوهات الجاهزة إلى آخر $historicMonths من الأشهر المكتملة التي شهدت دخلًا أو إنفاقًا. عدّل الافتراضات لترى أثر التغييرات.',
+                      ),
               ),
               const SizedBox(height: 12),
               ChoiceField(
-                label: 'Scenario',
+                label: context.tr('Scenario', 'السيناريو'),
                 value: scenario,
                 options: {
-                  for (final item in _Scenario.values) item: item.label,
+                  for (final item in _Scenario.values)
+                    item: item.label(context),
                 },
                 onChanged: (value) {
                   if (value != null) {
@@ -253,10 +265,20 @@ class _ForecastEditorState extends ConsumerState<ForecastEditor> {
                   spacing: 8,
                   runSpacing: 5,
                   children: [
-                    for (final months in [1, 3, 6, 12, 24, 60])
+                    for (final (months, arabic) in [
+                      (1, 'شهر واحد'),
+                      (3, '3 أشهر'),
+                      (6, '6 أشهر'),
+                      (12, 'سنة واحدة'),
+                      (24, 'سنتان'),
+                      (60, '5 سنوات'),
+                    ])
                       ChoiceChip(
                         label: Text(
-                          months < 12 ? '$months mo' : '${months ~/ 12} yr',
+                          context.tr(
+                            months < 12 ? '$months mo' : '${months ~/ 12} yr',
+                            arabic,
+                          ),
                         ),
                         selected: horizon.text == months.toString(),
                         onSelected: (_) {
@@ -275,33 +297,63 @@ class _ForecastEditorState extends ConsumerState<ForecastEditor> {
                     AmountField(
                       controller: income,
                       currency: currency,
-                      label: 'Monthly income',
+                      label: context.tr('Monthly income', 'الدخل الشهري'),
                     ),
                     AmountField(
                       controller: expense,
                       currency: currency,
-                      label: 'Monthly expenses',
+                      label: context.tr(
+                        'Monthly expenses',
+                        'المصروفات الشهرية',
+                      ),
                     ),
                     AmountField(
                       controller: allocation,
                       currency: currency,
-                      label: 'Monthly goal allocation',
+                      label: context.tr(
+                        'Monthly goal allocation',
+                        'المبلغ الشهري المخصّص للأهداف',
+                      ),
                     ),
                     AmountField(
                       controller: principal,
                       currency: currency,
-                      label: 'Monthly principal payment',
+                      label: context.tr(
+                        'Monthly principal payment',
+                        'السداد الشهري لأصل الدين',
+                      ),
                     ),
-                    rateField('Annual income growth', growth),
-                    rateField('Annual expense inflation', inflation),
+                    rateField(
+                      context.tr('Annual income growth', 'نمو الدخل السنوي'),
+                      growth,
+                    ),
+                    rateField(
+                      context.tr(
+                        'Annual expense inflation',
+                        'ارتفاع المصروفات السنوي',
+                      ),
+                      inflation,
+                    ),
                     AmountField(
                       controller: oneTime,
                       currency: currency,
-                      label: 'One-time income or purchase',
+                      label: context.tr(
+                        'One-time income or purchase',
+                        'دخل أو شراء لمرة واحدة',
+                      ),
                       signed: true,
                     ),
-                    numberField('One-time event month', movementMonth),
-                    numberField('Projection months', horizon),
+                    numberField(
+                      context.tr(
+                        'One-time event month',
+                        'شهر العملية لمرة واحدة',
+                      ),
+                      movementMonth,
+                    ),
+                    numberField(
+                      context.tr('Projection months', 'عدد أشهر التوقع'),
+                      horizon,
+                    ),
                   ];
                   return Wrap(
                     spacing: 12,
@@ -319,17 +371,25 @@ class _ForecastEditorState extends ConsumerState<ForecastEditor> {
                 },
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Rates are prorated monthly. Goal allocations are virtual. Include debt interest in expenses and enter principal separately.',
+              Text(
+                context.tr(
+                  'Rates are prorated monthly. Goal allocations are virtual. Include debt interest in expenses and enter principal separately.',
+                  'تُحسب المعدلات على أساس شهري. مخصصات الأهداف افتراضية. أدرج فوائد الديون ضمن المصروفات، وأدخل أصل الدين في خانة منفصلة.',
+                ),
               ),
               const SizedBox(height: 10),
               if (error != null)
-                Text(error!, style: TextStyle(color: negative(context))),
+                Text(
+                  _plannerError(context, error!),
+                  style: TextStyle(color: negative(context)),
+                ),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save as custom scenario'),
+                  label: Text(
+                    context.tr('Save as custom scenario', 'حفظ كسيناريو مخصّص'),
+                  ),
                   onPressed: () async {
                     try {
                       _input(summary);
@@ -359,7 +419,7 @@ class _ForecastEditorState extends ConsumerState<ForecastEditor> {
             } on FormatException catch (exception) {
               return GlassPanel(
                 child: Text(
-                  exception.message,
+                  _plannerError(context, exception.message),
                   style: TextStyle(color: negative(context)),
                 ),
               );
@@ -390,7 +450,10 @@ class ForecastResults extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Projected after ${last.month} month${last.month == 1 ? '' : 's'}',
+            context.tr(
+              'Projected after ${last.month} month${last.month == 1 ? '' : 's'}',
+              'النتائج المتوقعة في الشهر ${last.month}',
+            ),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
@@ -399,12 +462,21 @@ class ForecastResults extends StatelessWidget {
             runSpacing: 10,
             children: [
               for (final (label, value) in [
-                ('Cash balance', last.cash),
-                ('Net worth', last.netWorth),
-                ('Debt balance', last.debt),
-                ('Goal allocations', last.allocated),
-                ('Income in final month', last.income),
-                ('Expenses in final month', last.expenses),
+                (context.tr('Cash balance', 'الرصيد النقدي'), last.cash),
+                (context.tr('Net worth', 'صافي الثروة'), last.netWorth),
+                (context.tr('Debt balance', 'رصيد الدين'), last.debt),
+                (
+                  context.tr('Goal allocations', 'مخصصات الأهداف'),
+                  last.allocated,
+                ),
+                (
+                  context.tr('Income in final month', 'دخل الشهر الأخير'),
+                  last.income,
+                ),
+                (
+                  context.tr('Expenses in final month', 'مصروفات الشهر الأخير'),
+                  last.expenses,
+                ),
               ])
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,11 +491,18 @@ class ForecastResults extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text('Projected cash balance · $currency'),
+          Text(
+            context.tr(
+              'Projected cash balance · $currency',
+              'الرصيد النقدي المتوقع · $currency',
+            ),
+          ),
           const SizedBox(height: 14),
           Semantics(
-            label:
-                'Projected cash balance in $currency. ${formatMinor(last.cash, currency)} at month ${last.month}.',
+            label: context.tr(
+              'Projected cash balance in $currency. ${formatMinor(last.cash, currency)} at month ${last.month}.',
+              'الرصيد النقدي المتوقع بعملة $currency. ${formatMinor(last.cash, currency)} في الشهر ${last.month}.',
+            ),
             child: SizedBox(
               height: 165,
               child: LineChart(
@@ -460,8 +539,9 @@ class ForecastResults extends StatelessWidget {
                       getTooltipItems: (spots) => [
                         for (final spot in spots)
                           LineTooltipItem(
-                            'Month ${spot.x.toInt()}\n${formatMinor(points[spot.x.toInt()].cash, currency)}',
+                            '${context.tr('Month ${spot.x.toInt()}', 'الشهر ${spot.x.toInt()}')}\n${formatMinor(points[spot.x.toInt()].cash, currency)}',
                             TextStyle(color: scheme.onInverseSurface),
+                            textDirection: Directionality.of(context),
                           ),
                       ],
                     ),
@@ -473,10 +553,27 @@ class ForecastResults extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [const Text('Today'), Text('Month ${last.month}')],
+            textDirection: TextDirection.ltr,
+            children: [
+              Text(context.tr('Today', 'اليوم')),
+              Text(context.tr('Month ${last.month}', 'الشهر ${last.month}')),
+            ],
           ),
         ],
       ),
     );
   }
 }
+
+String _plannerError(BuildContext context, String error) =>
+    context.tr(error, switch (error) {
+      'Enter a horizon and one-time month between 1 and 120.' =>
+        'اختر عدد أشهر التوقع وشهر العملية لمرة واحدة بين 1 و120.',
+      'Monthly amounts must be zero or greater.' =>
+        'يجب ألا تقل المبالغ الشهرية عن صفر.',
+      'Use annual rates between −50% and 50%.' =>
+        'أدخل معدلات سنوية بين ‎−50٪ و50٪.',
+      'Finora could not save the change. Try again.' =>
+        'تعذّر حفظ السيناريو. حاول مرة أخرى.',
+      _ => 'أدخل مبلغًا صالحًا.',
+    });

@@ -1,7 +1,7 @@
 name: glassledger
 description: An offline personal finance app for Android and Windows.
 publish_to: none
-version: 0.6.0+6
+version: 0.7.0+7
 
 environment:
   sdk: ^3.14.0

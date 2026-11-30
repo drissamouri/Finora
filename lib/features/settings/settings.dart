@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/language_field.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/money.dart';
 
@@ -11,15 +13,15 @@ import 'app_lock_ui.dart';
 import 'currency_rates.dart';
 import 'data_portability.dart';
 
-const themeOptions = {
-  'dark': 'Dark',
-  'light': 'Light',
-  'system': 'Follow device',
+Map<String, String> themeOptions(BuildContext context) => {
+  'dark': context.tr('Dark', 'داكن'),
+  'light': context.tr('Light', 'فاتح'),
+  'system': context.tr('Follow device', 'حسب إعدادات الجهاز'),
 };
-const accentOptions = {
-  'lavender': 'Lavender',
-  'mint': 'Mint',
-  'sky': 'Sky blue',
+Map<String, String> accentOptions(BuildContext context) => {
+  'lavender': context.tr('Lavender', 'خزامي'),
+  'mint': context.tr('Mint', 'نعناعي'),
+  'sky': context.tr('Sky blue', 'أزرق سماوي'),
 };
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -33,7 +35,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final balance = TextEditingController();
   String currency = 'MAD', theme = 'dark';
   bool saving = false;
-  String? error;
+  Object? error;
 
   @override
   void dispose() {
@@ -67,7 +69,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = userError(exception);
+          error = exception;
         });
       }
     }
@@ -90,28 +92,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: BrandMark(size: 57),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Welcome to ${Brand.name}',
+                      context.tr(
+                        'Welcome to ${Brand.name}',
+                        'مرحبًا بك في ${Brand.name}',
+                      ),
                       style: Theme.of(context).textTheme.headlineLarge,
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Track what comes in, what goes out, and what you’re saving for. Finora stores your data on this device and works offline.',
+                    Text(
+                      context.tr(
+                        'Track what comes in, what goes out, and what you’re saving for. Finora stores your data on this device and works offline.',
+                        'تابع دخلك ومصروفاتك وأهداف ادخارك. يعمل Finora بلا إنترنت ويخزن بياناتك على هذا الجهاز.',
+                      ),
                     ),
                     const SizedBox(height: 22),
+                    const LanguageField(),
+                    const SizedBox(height: 12),
                     CurrencyField(
                       value: currency,
                       onChanged: (value) => setState(() => currency = value),
                     ),
                     const SizedBox(height: 12),
                     ChoiceField(
-                      label: 'Appearance',
+                      label: context.tr('Appearance', 'المظهر'),
                       value: theme,
-                      options: themeOptions,
+                      options: themeOptions(context),
                       onChanged: (value) {
                         if (value != null) setState(() => theme = value);
                       },
@@ -119,9 +129,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: account,
-                      decoration: const InputDecoration(
-                        labelText: 'First account (optional)',
-                        hintText: 'Checking',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'First account (optional)',
+                          'الحساب الأول (اختياري)',
+                        ),
+                        hintText: context.tr('Checking', 'حساب جارٍ'),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -129,7 +142,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       controller: balance,
                       currency: currency,
                       signed: true,
-                      label: 'Opening balance (optional)',
+                      label: context.tr(
+                        'Opening balance (optional)',
+                        'الرصيد الافتتاحي (اختياري)',
+                      ),
                     ),
                     if (error != null)
                       Padding(
@@ -137,7 +153,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            error!,
+                            context.localizeUserError(error!),
                             style: TextStyle(color: negative(context)),
                           ),
                         ),
@@ -150,7 +166,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Open Finora'),
+                          : Text(context.tr('Open Finora', 'فتح Finora')),
                     ),
                   ],
                 ),
@@ -179,8 +195,9 @@ class SettingsPage extends ConsumerWidget {
         await repository.savePreference(key, value);
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(userError(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.localizeUserError(error))),
+          );
         }
       }
     }
@@ -188,9 +205,12 @@ class SettingsPage extends ConsumerWidget {
     Future<void> reset() async {
       final confirmed = await confirmAction(
         context,
-        'Reset Finora?',
-        'This permanently deletes your accounts, transactions, schedules, goals, and preferences on this device. Finora will open setup again. Saved backup files and your device PIN are kept.',
-        'Reset Finora',
+        context.tr('Reset Finora?', 'هل تريد إعادة ضبط Finora؟'),
+        context.tr(
+          'This permanently deletes your accounts, transactions, schedules, goals, and preferences on this device. Finora will open setup again. Saved backup files and your device PIN are kept.',
+          'سيؤدي ذلك إلى حذف الحسابات والمعاملات والجداول والأهداف والتفضيلات من هذا الجهاز نهائيًا. سيفتح Finora شاشة الإعداد مجددًا. تبقى النسخ الاحتياطية المحفوظة ورمز قفل التطبيق.',
+        ),
+        context.tr('Reset Finora', 'إعادة ضبط Finora'),
         destructive: true,
       );
       if (!confirmed || !context.mounted) return;
@@ -201,8 +221,9 @@ class SettingsPage extends ConsumerWidget {
         router.go('/');
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(userError(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.localizeUserError(error))),
+          );
         }
       }
     }
@@ -213,29 +234,34 @@ class SettingsPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                context.tr('Appearance', 'المظهر'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 13),
+              const LanguageField(),
+              const SizedBox(height: 12),
               ChoiceField(
-                label: 'Theme',
+                label: context.tr('Theme', 'السمة'),
                 value: prefs['theme'] ?? 'dark',
-                options: themeOptions,
+                options: themeOptions(context),
                 onChanged: (value) {
                   if (value != null) setValue('theme', value);
                 },
               ),
               const SizedBox(height: 12),
               ChoiceField(
-                label: 'Accent',
+                label: context.tr('Accent', 'لون التمييز'),
                 value: prefs['accent'] ?? 'lavender',
-                options: accentOptions,
+                options: accentOptions(context),
                 onChanged: (value) {
                   if (value != null) setValue('accent', value);
                 },
               ),
               for (final (key, label) in [
-                ('opaque', 'Reduce transparency'),
-                ('reducedMotion', 'Reduce motion'),
-                ('highContrast', 'High contrast'),
+                ('opaque', context.tr('Reduce transparency', 'تقليل الشفافية')),
+                ('reducedMotion', context.tr('Reduce motion', 'تقليل الحركة')),
+                ('highContrast', context.tr('High contrast', 'تباين عالٍ')),
               ])
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -251,7 +277,7 @@ class SettingsPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Data preferences',
+                context.tr('Data preferences', 'تفضيلات البيانات'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 13),
@@ -260,13 +286,16 @@ class SettingsPage extends ConsumerWidget {
                 onChanged: (value) => setValue('currency', value),
               ),
               const SizedBox(height: 9),
-              const Text(
-                'The dashboard shows accounts and activity in your selected reporting currency.',
+              Text(
+                context.tr(
+                  'The dashboard shows accounts and activity in your selected reporting currency.',
+                  'تعرض لوحة التحكم الحسابات والنشاط بعملة التقارير التي تختارها.',
+                ),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 icon: const Icon(Icons.label_outline),
-                label: const Text('Create category'),
+                label: Text(context.tr('Create category', 'إنشاء فئة')),
                 onPressed: () =>
                     showEditor<bool>(context, const CategoryEditor()),
               ),
@@ -283,17 +312,29 @@ class SettingsPage extends ConsumerWidget {
               Icons.restart_alt_rounded,
               color: Theme.of(context).colorScheme.error,
             ),
-            title: const Text('Reset Finora'),
-            subtitle: const Text('Erase your Finora data and return to setup.'),
+            title: Text(context.tr('Reset Finora', 'إعادة ضبط Finora')),
+            subtitle: Text(
+              context.tr(
+                'Erase your Finora data and return to setup.',
+                'احذف بيانات Finora وعد إلى شاشة الإعداد.',
+              ),
+            ),
             onTap: reset,
           ),
         ),
-        const GlassPanel(
+        GlassPanel(
           child: ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.lock_outline),
-            title: Text('Local encrypted storage'),
-            subtitle: Text('Finora stores your data on this device.'),
+            leading: const Icon(Icons.lock_outline),
+            title: Text(
+              context.tr('Local encrypted storage', 'تخزين محلي مشفّر'),
+            ),
+            subtitle: Text(
+              context.tr(
+                'Finora stores your data on this device.',
+                'يخزن Finora بياناتك على هذا الجهاز.',
+              ),
+            ),
           ),
         ),
       ],
@@ -317,12 +358,14 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: 'Create category',
-    action: 'Create category',
+    title: context.tr('Create category', 'إنشاء فئة'),
+    action: context.tr('Create category', 'إنشاء فئة'),
     fields: [
       TextField(
         controller: name,
-        decoration: const InputDecoration(labelText: 'Category name'),
+        decoration: InputDecoration(
+          labelText: context.tr('Category name', 'اسم الفئة'),
+        ),
       ),
     ],
     onSave: () async {

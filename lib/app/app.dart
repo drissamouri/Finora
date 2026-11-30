@@ -20,6 +20,8 @@ import '../features/settings/settings.dart';
 import '../features/transactions/transactions.dart';
 import '../features/transfers/transfers.dart';
 import 'glass.dart';
+import 'language_field.dart';
+import 'localization.dart';
 import 'state.dart';
 import 'windows_caption.dart';
 
@@ -118,6 +120,9 @@ class _GlassLedgerAppState extends ConsumerState<GlassLedgerApp>
       if (!_canShowLedger)
         MaterialApp(
           title: Brand.name,
+          locale: ref.watch(languageProvider).value ?? finoraLocales.first,
+          supportedLocales: finoraLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
           theme: ledgerTheme(Brightness.dark),
           builder: (_, child) =>
@@ -212,6 +217,9 @@ class _LedgerAppState extends ConsumerState<_LedgerApp> {
     if (state.value?.initialized == true) {
       return MaterialApp.router(
         title: Brand.name,
+        locale: ref.watch(languageProvider).value ?? finoraLocales.first,
+        supportedLocales: finoraLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         themeMode: themeMode,
         theme: light,
@@ -222,6 +230,9 @@ class _LedgerAppState extends ConsumerState<_LedgerApp> {
     }
     return MaterialApp(
       title: Brand.name,
+      locale: ref.watch(languageProvider).value ?? finoraLocales.first,
+      supportedLocales: finoraLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: light,
@@ -230,22 +241,30 @@ class _LedgerAppState extends ConsumerState<_LedgerApp> {
       home: state.when(
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),
-        error: (error, stack) => Scaffold(
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: EmptyPanel(
-                  icon: Icons.lock_outline,
-                  title: 'Unable to open Finora',
-                  detail: 'Check that this device can access its secure storage, then try again.',
-                  action: FilledButton(
-                    onPressed: () {
-                      ref.invalidate(repositoryProvider);
-                      ref.invalidate(ledgerProvider);
-                    },
-                    child: const Text('Try again'),
+        error: (error, stack) => Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: EmptyPanel(
+                    icon: Icons.lock_outline,
+                    title: context.tr(
+                      'Unable to open Finora',
+                      'تعذر فتح Finora',
+                    ),
+                    detail: context.tr(
+                      'Check that this device can access its secure storage, then try again.',
+                      'تحقق من إمكانية الوصول إلى التخزين الآمن على هذا الجهاز، ثم حاول مجددًا.',
+                    ),
+                    action: FilledButton(
+                      onPressed: () {
+                        ref.invalidate(repositoryProvider);
+                        ref.invalidate(ledgerProvider);
+                      },
+                      child: Text(context.tr('Try again', 'حاول مجددًا')),
+                    ),
                   ),
                 ),
               ),
@@ -307,6 +326,22 @@ enum Destination {
   final IconData icon;
   final Widget page;
 
+  String localizedLabel(BuildContext context) =>
+      context.tr(label, switch (this) {
+        dashboard => 'لوحة التحكم',
+        transactions => 'المعاملات',
+        transfers => 'التحويلات',
+        accounts => 'الحسابات',
+        goals => 'الأهداف',
+        subscriptions => 'الاشتراكات',
+        analytics => 'التحليلات',
+        reports => 'التقارير',
+        budgets => 'الميزانيات',
+        planner => 'المخطط المالي',
+        settings => 'الإعدادات',
+        more => 'المزيد',
+      });
+
   bool get isPlanningTool => this == budgets || this == planner;
 
   bool get isPrimary =>
@@ -352,11 +387,13 @@ class LedgerShell extends ConsumerWidget {
         builder: (context, bounds) {
           final wide = bounds.maxWidth >= (usesWindowsCaption ? 775 : 910);
           final toolbar = _LedgerToolbar(
-            title: current.label,
+            title: current.localizedLabel(context),
             desktop: wide,
             search: search,
             add: add,
-            addLabel: isTransfersPage ? 'Add transfer' : 'Add transaction',
+            addLabel: isTransfersPage
+                ? context.tr('Add transfer', 'إضافة تحويل')
+                : context.tr('Add transaction', 'إضافة معاملة'),
           );
           if (!wide) {
             return Column(
@@ -371,7 +408,7 @@ class LedgerShell extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 4, 0, 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 0, 10),
                 child: SizedBox(
                   width: bounds.maxWidth >= 1240 ? 186 : 172,
                   child: _LedgerSidebar(
@@ -448,7 +485,7 @@ class _LedgerToolbar extends StatelessWidget {
     final tools = [
       if (!desktop && !usesWindowsCaption)
         _GlassAction(
-          tooltip: 'Search (Ctrl+K)',
+          tooltip: context.tr('Search (Ctrl+K)', 'بحث (Ctrl+K)'),
           icon: Icons.search_rounded,
           onPressed: search,
         ),
@@ -503,7 +540,7 @@ class _LedgerToolbar extends StatelessWidget {
             children: [
               Expanded(
                 child: Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 320),
                     child: Material(
@@ -534,7 +571,10 @@ class _LedgerToolbar extends StatelessWidget {
                               const SizedBox(width: 9),
                               Expanded(
                                 child: Text(
-                                  'Search Finora',
+                                  context.tr(
+                                    'Search Finora',
+                                    'البحث في Finora',
+                                  ),
                                   style: TextStyle(
                                     color: colors.onSurfaceVariant,
                                   ),
@@ -631,7 +671,7 @@ class _LedgerSidebar extends StatelessWidget {
               children: [
                 for (final (label, items) in [
                   (
-                    'Workspace',
+                    context.tr('Workspace', 'مساحة العمل'),
                     const [
                       Destination.dashboard,
                       Destination.transactions,
@@ -642,7 +682,7 @@ class _LedgerSidebar extends StatelessWidget {
                     ],
                   ),
                   (
-                    'Analysis',
+                    context.tr('Analysis', 'التحليل'),
                     const [
                       Destination.analytics,
                       Destination.reports,
@@ -671,7 +711,7 @@ class _LedgerSidebar extends StatelessWidget {
                         minLeadingWidth: 20,
                         leading: Icon(destination.icon, size: 18),
                         title: Text(
-                          destination.label,
+                          destination.localizedLabel(context),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -702,7 +742,7 @@ class _LedgerSidebar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'On this device',
+                    context.tr('On this device', 'على هذا الجهاز'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -747,9 +787,9 @@ class _MobileDock extends StatelessWidget {
               NavigationDestination(
                 icon: Icon(item.icon),
                 label: switch (item) {
-                  Destination.dashboard => 'Home',
-                  Destination.transactions => 'Activity',
-                  _ => item.label,
+                  Destination.dashboard => context.tr('Home', 'الرئيسية'),
+                  Destination.transactions => context.tr('Activity', 'النشاط'),
+                  _ => item.localizedLabel(context),
                 },
               ),
           ],
@@ -772,7 +812,7 @@ class MorePage extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           child: ListTile(
             leading: Icon(item.icon),
-            title: Text(item.label),
+            title: Text(item.localizedLabel(context)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(item.path),
           ),
@@ -792,7 +832,8 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
           final destinations = Destination.values.where(
             (item) =>
                 item != Destination.more &&
-                item.label.toLowerCase().contains(query),
+                (item.label.toLowerCase().contains(query) ||
+                    item.localizedLabel(context).toLowerCase().contains(query)),
           );
           final Iterable<Entry> entries = query.isEmpty
               ? const []
@@ -815,7 +856,7 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                     .where((item) => item.name.toLowerCase().contains(query))
                     .take(6);
           return AlertDialog(
-            title: const Text('Search Finora'),
+            title: Text(context.tr('Search Finora', 'البحث في Finora')),
             content: SizedBox(
               width: 470,
               height:
@@ -828,8 +869,11 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                 children: [
                   TextField(
                     autofocus: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Find a section, account, goal, or transaction',
+                    decoration: InputDecoration(
+                      hintText: context.tr(
+                        'Find a section, account, goal, or transaction',
+                        'ابحث عن قسم أو حساب أو هدف أو معاملة',
+                      ),
                     ),
                     onChanged: (value) =>
                         setState(() => query = value.trim().toLowerCase()),
@@ -863,7 +907,7 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                           ListTile(
                             leading: Icon(accountIcon(account.kind)),
                             title: Text(account.name),
-                            subtitle: const Text('Account'),
+                            subtitle: Text(dialog.tr('Account', 'حساب')),
                             onTap: () {
                               Navigator.pop(dialog);
                               if (origin.mounted) {
@@ -875,7 +919,9 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                           ListTile(
                             leading: const Icon(Icons.flag_outlined),
                             title: Text(goal.name),
-                            subtitle: const Text('Savings goal'),
+                            subtitle: Text(
+                              dialog.tr('Savings goal', 'هدف ادخار'),
+                            ),
                             onTap: () {
                               Navigator.pop(dialog);
                               if (origin.mounted) {
@@ -887,9 +933,14 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                             entries.isEmpty &&
                             accounts.isEmpty &&
                             goals.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Text('No matching results.'),
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              dialog.tr(
+                                'No matching results.',
+                                'لا توجد نتائج مطابقة.',
+                              ),
+                            ),
                           ),
                       ],
                     ),

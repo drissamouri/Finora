@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -46,21 +47,31 @@ class GoalsPage extends ConsumerWidget {
         if (snapshot.goals.isEmpty)
           EmptyPanel(
             icon: Icons.flag_outlined,
-            title: 'Save for something specific',
-            detail: 'Set a target and move money from an account into goal savings each month.',
+            title: context.tr(
+              'Save for something specific',
+              'ادخر من أجل هدف محدد',
+            ),
+            detail: context.tr(
+              'Set a target and move money from an account into goal savings each month.',
+              'حدّد هدفاً وحوّل مبلغاً من أحد حساباتك إلى مدخرات الهدف كل شهر.',
+            ),
             action: FilledButton.icon(
               onPressed: add,
               icon: const Icon(Icons.add),
-              label: Text(sources.isEmpty ? 'Add an account' : 'Create goal'),
+              label: Text(
+                sources.isEmpty
+                    ? context.tr('Add an account', 'إضافة حساب')
+                    : context.tr('Create goal', 'إنشاء هدف'),
+              ),
             ),
           )
         else ...[
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: FilledButton.tonalIcon(
               onPressed: add,
               icon: const Icon(Icons.add),
-              label: const Text('Create goal'),
+              label: Text(context.tr('Create goal', 'إنشاء هدف')),
             ),
           ),
           for (final goal in snapshot.goals)
@@ -68,6 +79,7 @@ class GoalsPage extends ConsumerWidget {
               child: GoalProgress(
                 goal: goal,
                 completion: _completionText(
+                  context,
                   goal,
                   fundingByGoal[goal.id],
                   schedules,
@@ -99,7 +111,18 @@ class GoalProgress extends StatelessWidget {
     final weekly = goal.requiredWeekly(DateTime.now());
     final progress = goal.progress.clamp(0.0, 1.0);
     final color = progress == 1 ? positive(context) : theme.colorScheme.primary;
-    final percent = '${(goal.allocated * 100 ~/ goal.target).clamp(0, 100)}%';
+    final percentValue = (goal.allocated * 100 ~/ goal.target).clamp(0, 100);
+    final locale = context.finoraDateLocale;
+    final percent = context.tr(
+      '$percentValue%',
+      NumberFormat.percentPattern(locale).format(percentValue / 100),
+    );
+    final allocated = formatMinor(goal.allocated, goal.currency);
+    final target = formatMinor(goal.target, goal.currency);
+    final remaining = formatMinor(goal.remaining, goal.currency);
+    final due = goal.due == null
+        ? null
+        : DateFormat.yMMMd(locale).format(goal.due!);
     return Row(
       children: [
         Expanded(
@@ -125,17 +148,28 @@ class GoalProgress extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 color: color,
                 backgroundColor: color.withValues(alpha: .16),
-                semanticsLabel: 'Savings goal progress',
+                semanticsLabel: context.tr(
+                  'Savings goal progress',
+                  'تقدّم هدف الادخار',
+                ),
                 semanticsValue: percent,
               ),
               const SizedBox(height: 7),
               Text(
-                '${formatMinor(goal.allocated, goal.currency)} of ${formatMinor(goal.target, goal.currency)} ${goal.savingsAccountId == null ? 'allocated' : 'saved'}',
+                goal.savingsAccountId == null
+                    ? context.tr(
+                        '$allocated of $target allocated',
+                        'تم تخصيص $allocated من أصل $target',
+                      )
+                    : context.tr(
+                        '$allocated of $target saved',
+                        'تم ادخار $allocated من أصل $target',
+                      ),
               ),
               Text(
                 goal.remaining == 0
-                    ? 'Target reached'
-                    : '${formatMinor(goal.remaining, goal.currency)} to go',
+                    ? context.tr('Target reached', 'تم تحقيق الهدف')
+                    : context.tr('$remaining to go', 'المتبقي $remaining'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: goal.remaining == 0
                       ? color
@@ -143,11 +177,16 @@ class GoalProgress extends StatelessWidget {
                 ),
               ),
               if (completion != null) Text(completion!),
-              if (goal.due != null)
-                Text('Target date · ${DateFormat.yMMMd().format(goal.due!)}'),
+              if (due != null)
+                Text(
+                  context.tr('Target date · $due', 'التاريخ المستهدف · $due'),
+                ),
               if (weekly != null)
                 Text(
-                  '${formatMinor(weekly, goal.currency)} per week to reach your target',
+                  context.tr(
+                    '${formatMinor(weekly, goal.currency)} per week to reach your target',
+                    '${formatMinor(weekly, goal.currency)} أسبوعياً لتحقيق هدفك',
+                  ),
                 ),
             ],
           ),
@@ -155,7 +194,7 @@ class GoalProgress extends StatelessWidget {
         if (onTap != null)
           IconButton(
             onPressed: onTap,
-            tooltip: 'Open ${goal.name}',
+            tooltip: context.tr('Open ${goal.name}', 'فتح ${goal.name}'),
             icon: const Icon(Icons.chevron_right),
           ),
       ],
@@ -164,6 +203,7 @@ class GoalProgress extends StatelessWidget {
 }
 
 String? _completionText(
+  BuildContext context,
   LedgerGoal goal,
   ScheduledRule? funding,
   RecurringState? schedules,
@@ -177,32 +217,56 @@ String? _completionText(
       goal.remaining == 0) {
     return null;
   }
-  if (!funding.active) return 'Monthly funding paused';
+  if (!funding.active) {
+    return context.tr('Monthly funding paused', 'التمويل الشهري متوقف مؤقتاً');
+  }
   if (!activeAccounts.contains(funding.accountId) ||
       !activeAccounts.contains(funding.destinationId)) {
-    return 'Monthly funding needs active accounts';
+    return context.tr(
+      'Monthly funding needs active accounts',
+      'يتطلب التمويل الشهري حسابات نشطة',
+    );
   }
   final contributions = (goal.remaining - 1) ~/ funding.minor + 1;
   final date = schedules
       .upcomingGoalContributions(funding, now)
       .skip(contributions - 1)
       .firstOrNull;
+  final locale = context.finoraDateLocale;
+  final number = NumberFormat.decimalPattern(locale);
   if (date == null) {
-    final count = NumberFormat.decimalPattern().format(contributions);
-    return '$count monthly contributions remaining';
+    final count = number.format(contributions);
+    return context.tr(
+      '$count monthly contributions remaining',
+      'المساهمات الشهرية المتبقية: $count',
+    );
   }
   final days = DateTime.utc(
     date.year,
     date.month,
     date.day,
   ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
-  final time = Intl.plural(
-    days,
-    zero: 'today',
-    one: 'in 1 day',
-    other: 'in $days days',
+  final time = context.tr(
+    Intl.plural(
+      days,
+      locale: 'en',
+      zero: 'today',
+      one: 'in 1 day',
+      other: 'in $days days',
+    ),
+    switch (days) {
+      0 => 'اليوم',
+      1 => 'خلال يوم واحد',
+      2 => 'خلال يومين',
+      >= 3 && <= 10 => 'خلال ${number.format(days)} أيام',
+      _ => 'خلال ${number.format(days)} يوماً',
+    },
   );
-  return 'Estimated completion · ${DateFormat.yMMMd().format(date)} ($time)';
+  final completion = DateFormat.yMMMd(locale).format(date);
+  return context.tr(
+    'Estimated completion · $completion ($time)',
+    'الاكتمال المقدّر · $completion ($time)',
+  );
 }
 
 class GoalEditor extends ConsumerStatefulWidget {
@@ -246,7 +310,7 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
       : widget.funding?.schedule.start;
   late DateTime? due = widget.goal?.due;
 
-  String? get pastFundingNote {
+  String? pastFundingNote(BuildContext context) {
     final date = start;
     final funding = widget.funding;
     if (date == null ||
@@ -255,13 +319,24 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
       return null;
     }
     if (funding?.active == false) {
-      return 'Funding is paused. Past contributions are skipped when you resume.';
+      return context.tr(
+        'Funding is paused. Past contributions are skipped when you resume.',
+        'التمويل متوقف مؤقتاً. تُتخطى المساهمات السابقة عند الاستئناف.',
+      );
     }
-    const eligibility =
-        'The account needs enough money on each scheduled date and today.';
+    final eligibility = context.tr(
+      'The account needs enough money on each scheduled date and today.',
+      'يجب أن يكون رصيد الحساب كافياً في كل تاريخ مجدول وفي تاريخ اليوم.',
+    );
     return funding == null
-        ? 'Finora records eligible contributions through today. $eligibility'
-        : 'Finora fills eligible months without a recorded monthly contribution. $eligibility';
+        ? context.tr(
+            'Finora records eligible contributions through today. $eligibility',
+            'يسجّل Finora المساهمات المستوفية للشروط حتى اليوم. $eligibility',
+          )
+        : context.tr(
+            'Finora fills eligible months without a recorded monthly contribution. $eligibility',
+            'يسجّل Finora المساهمات الشهرية المستوفية للشروط في الأشهر التي لم تُسجَّل فيها مساهمة. $eligibility',
+          );
   }
 
   @override
@@ -274,16 +349,22 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: widget.goal == null ? 'New goal' : 'Edit goal',
-    action: widget.goal == null ? 'Create goal' : 'Save goal',
+    title: widget.goal == null
+        ? context.tr('New goal', 'هدف جديد')
+        : context.tr('Edit goal', 'تعديل الهدف'),
+    action: widget.goal == null
+        ? context.tr('Create goal', 'إنشاء هدف')
+        : context.tr('Save goal', 'حفظ الهدف'),
     fields: [
       TextField(
         controller: name,
-        decoration: const InputDecoration(labelText: 'Goal name'),
+        decoration: InputDecoration(
+          labelText: context.tr('Goal name', 'اسم الهدف'),
+        ),
       ),
       if (hasFunding)
         ChoiceField(
-          label: 'Take from account',
+          label: context.tr('Take from account', 'الخصم من حساب'),
           value: source,
           options: {
             for (final account in widget.accounts)
@@ -296,25 +377,28 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
       AmountField(
         controller: amount,
         currency: currency,
-        label: 'Target amount',
+        label: context.tr('Target amount', 'المبلغ المستهدف'),
       ),
       if (hasFunding) ...[
         AmountField(
           controller: monthly,
           currency: currency,
-          label: 'Monthly contribution',
+          label: context.tr('Monthly contribution', 'المساهمة الشهرية'),
         ),
         DateField(
-          label: 'First contribution',
+          label: context.tr('First contribution', 'أول مساهمة'),
           value: start,
           onChanged: (value) {
             if (value != null) setState(() => start = value);
           },
         ),
-        if (pastFundingNote case final note?) Text(note),
+        if (pastFundingNote(context) case final note?) Text(note),
       ],
       DateField(
-        label: 'Target date (optional)',
+        label: context.tr(
+          'Target date (optional)',
+          'التاريخ المستهدف (اختياري)',
+        ),
         value: due,
         optional: true,
         onChanged: (value) => setState(() => due = value),
@@ -329,7 +413,11 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
         return;
       }
       final sourceId = source?.id;
-      if (sourceId == null) throw ArgumentError('Choose a funding account.');
+      if (sourceId == null) {
+        throw ArgumentError(
+          context.tr('Choose a funding account.', 'اختر حساباً للتمويل.'),
+        );
+      }
       final contribution = parseMinor(monthly.text, currency);
       final repository = await ref.read(recurringRepositoryProvider.future);
       if (goal == null) {
@@ -366,9 +454,11 @@ void showGoalDetails(BuildContext parent, String goalId) {
             .where((item) => item.id == goalId)
             .firstOrNull;
         if (snapshot == null || goal == null) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Savings goal unavailable.'),
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              context.tr('Savings goal unavailable.', 'هدف الادخار غير متاح.'),
+            ),
           );
         }
         final history = snapshot.contributions.where(
@@ -385,6 +475,7 @@ void showGoalDetails(BuildContext parent, String goalId) {
             .where((account) => account.id == goal.savingsAccountId)
             .firstOrNull;
         final now = DateTime.now();
+        final locale = context.finoraDateLocale;
         return SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
@@ -392,16 +483,16 @@ void showGoalDetails(BuildContext parent, String goalId) {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Align(
-                alignment: Alignment.centerRight,
+                alignment: AlignmentDirectional.centerEnd,
                 child: IconButton(
                   onPressed: () => Navigator.pop(context),
-                  tooltip: 'Close',
+                  tooltip: context.tr('Close', 'إغلاق'),
                   icon: const Icon(Icons.close),
                 ),
               ),
               GoalProgress(
                 goal: goal,
-                completion: _completionText(goal, funding, schedules, {
+                completion: _completionText(context, goal, funding, schedules, {
                   if (source != null && !source.archived) source.id,
                   if (savings != null && !savings.archived) savings.id,
                 }, now),
@@ -410,13 +501,25 @@ void showGoalDetails(BuildContext parent, String goalId) {
               Text(
                 funding == null
                     ? goal.savingsAccountId == null
-                          ? 'Allocations reserve money for this goal.'
-                          : 'Loading monthly funding…'
-                    : '${formatMinor(funding.minor, goal.currency)} monthly from ${source?.name ?? 'the selected account'}.',
+                          ? context.tr(
+                              'Allocations reserve money for this goal.',
+                              'تُخصّص مبالغ لهذا الهدف.',
+                            )
+                          : context.tr(
+                              'Loading monthly funding…',
+                              'جارٍ تحميل التمويل الشهري…',
+                            )
+                    : context.tr(
+                        '${formatMinor(funding.minor, goal.currency)} monthly from ${source?.name ?? 'the selected account'}.',
+                        '${formatMinor(funding.minor, goal.currency)} شهرياً من ${source?.name ?? 'الحساب المحدد'}.',
+                      ),
               ),
               if (funding != null)
-                const Text(
-                  'Finora skips a contribution if the account lacks funds.',
+                Text(
+                  context.tr(
+                    'Finora skips a contribution if the account lacks funds.',
+                    'يتخطى Finora المساهمة إذا كان رصيد الحساب غير كافٍ.',
+                  ),
                 ),
               const SizedBox(height: 12),
               if (funding != null || goal.savingsAccountId == null)
@@ -439,7 +542,7 @@ void showGoalDetails(BuildContext parent, String goalId) {
                     ),
                   ),
                   icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit goal'),
+                  label: Text(context.tr('Edit goal', 'تعديل الهدف')),
                 ),
               if (funding != null)
                 FilledButton.tonal(
@@ -454,27 +557,39 @@ void showGoalDetails(BuildContext parent, String goalId) {
                   },
                   child: Text(
                     funding.active
-                        ? 'Pause monthly funding'
-                        : 'Resume monthly funding',
+                        ? context.tr(
+                            'Pause monthly funding',
+                            'إيقاف التمويل الشهري مؤقتاً',
+                          )
+                        : context.tr(
+                            'Resume monthly funding',
+                            'استئناف التمويل الشهري',
+                          ),
                   ),
                 )
               else if (goal.savingsAccountId == null)
                 FilledButton.tonal(
                   onPressed: () =>
                       showEditor<bool>(context, ContributionEditor(goal: goal)),
-                  child: const Text('Allocate or withdraw'),
+                  child: Text(
+                    context.tr('Allocate or withdraw', 'تخصيص أو سحب مبلغ'),
+                  ),
                 ),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () =>
                     showEditor<void>(context, GoalSimulator(goal: goal)),
-                child: const Text('Simulate contributions'),
+                child: Text(
+                  context.tr('Simulate contributions', 'محاكاة المساهمات'),
+                ),
               ),
               if (savings != null)
                 TextButton.icon(
                   onPressed: () => showAccountDetails(context, savings.id),
                   icon: const Icon(Icons.savings_outlined),
-                  label: const Text('Manage savings account'),
+                  label: Text(
+                    context.tr('Manage savings account', 'إدارة حساب الادخار'),
+                  ),
                 ),
               TextButton(
                 style: TextButton.styleFrom(
@@ -483,9 +598,12 @@ void showGoalDetails(BuildContext parent, String goalId) {
                 onPressed: () async {
                   final confirmed = await confirmAction(
                     context,
-                    'Delete ${goal.name}?',
-                    'This permanently deletes the goal and its contribution history and stops monthly funding. Any linked savings account and recorded transfers stay in Finora.',
-                    'Delete goal',
+                    context.tr('Delete ${goal.name}?', 'حذف ${goal.name}؟'),
+                    context.tr(
+                      'This permanently deletes the goal and its contribution history and stops monthly funding. Any linked savings account and recorded transfers stay in Finora.',
+                      'يؤدي هذا إلى حذف الهدف وسجل مساهماته نهائياً وإيقاف التمويل الشهري. يبقى أي حساب ادخار مرتبط وأي تحويلات مسجّلة في Finora.',
+                    ),
+                    context.tr('Delete goal', 'حذف الهدف'),
                     destructive: true,
                   );
                   if (!confirmed || !context.mounted) return;
@@ -500,20 +618,30 @@ void showGoalDetails(BuildContext parent, String goalId) {
                     }
                   } catch (error) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(userError(error))));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context.tr(
+                              userError(error),
+                              'تعذّر حذف الهدف. حاول مجدداً.',
+                            ),
+                          ),
+                        ),
+                      );
                     }
                   }
                 },
-                child: const Text('Delete goal'),
+                child: Text(context.tr('Delete goal', 'حذف الهدف')),
               ),
               if (history.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
                   funding == null
-                      ? 'Contribution history'
-                      : 'Scheduled funding history',
+                      ? context.tr('Contribution history', 'سجل المساهمات')
+                      : context.tr(
+                          'Scheduled funding history',
+                          'سجل التمويل المجدول',
+                        ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 for (final item in history)
@@ -521,13 +649,14 @@ void showGoalDetails(BuildContext parent, String goalId) {
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       item.minor < 0
-                          ? 'Withdrawal'
+                          ? context.tr('Withdrawal', 'سحب')
                           : goal.savingsAccountId == null
-                          ? 'Allocation'
-                          : 'Contribution',
+                          ? context.tr('Allocation', 'تخصيص')
+                          : context.tr('Contribution', 'مساهمة'),
                     ),
                     subtitle: Text(
-                      DateFormat.yMMMd().format(DateTime.parse(item.postedOn)),
+                      DateFormat.yMMMd(locale)
+                          .format(DateTime.parse(item.postedOn)),
                     ),
                     trailing: Text(formatMinor(item.minor, goal.currency)),
                   ),
@@ -560,20 +689,23 @@ class _ContributionEditorState extends ConsumerState<ContributionEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: 'Update goal allocation',
-    action: 'Save allocation',
+    title: context.tr('Update goal allocation', 'تحديث المبلغ المخصّص للهدف'),
+    action: context.tr('Save allocation', 'حفظ التخصيص'),
     fields: [
       ChoiceField(
-        label: 'Action',
+        label: context.tr('Action', 'الإجراء'),
         value: withdrawal,
-        options: const {false: 'Allocate', true: 'Withdraw allocation'},
+        options: {
+          false: context.tr('Allocate', 'تخصيص مبلغ'),
+          true: context.tr('Withdraw allocation', 'سحب مبلغ مخصّص'),
+        },
         onChanged: (value) {
           if (value != null) setState(() => withdrawal = value);
         },
       ),
       AmountField(controller: amount, currency: widget.goal.currency),
       DateField(
-        label: 'Date',
+        label: context.tr('Date', 'التاريخ'),
         value: date,
         lastDate: DateTime.now(),
         onChanged: (value) {
@@ -584,7 +716,12 @@ class _ContributionEditorState extends ConsumerState<ContributionEditor> {
     onSave: () async {
       final value = parseMinor(amount.text, widget.goal.currency);
       if (value <= 0) {
-        throw const FormatException('Enter an amount greater than zero.');
+        throw FormatException(
+          context.tr(
+            'Enter an amount greater than zero.',
+            'أدخل مبلغاً أكبر من الصفر.',
+          ),
+        );
       }
       final repository = await ref.read(repositoryProvider.future);
       await repository.contribute(

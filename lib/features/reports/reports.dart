@@ -8,10 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
-import '../../core/savings_projection.dart';
 import '../dashboard/dashboard.dart';
 
 class AnalyticsPage extends ConsumerWidget {
@@ -23,8 +23,7 @@ class AnalyticsPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final now = DateTime.now();
-    final schedules = ref.watch(recurringProvider);
-    final month = DateFormat.yMMMM().format(now);
+    final month = DateFormat.yMMMM(context.finoraDateLocale).format(now);
     final report = snapshot.currencyReport(now);
     final activity = report.activity;
     final previous = snapshot
@@ -36,74 +35,24 @@ class AnalyticsPage extends ConsumerWidget {
     final savingsRate = activity?.savingsRate;
     return PageBody(
       children: [
-        GlassPanel(
-          emphasis: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Projected savings',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Estimates start next month and use scheduled income, expenses, subscriptions, and goal contributions.',
-              ),
-              const SizedBox(height: 12),
-              schedules.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) =>
-                    const Text('Could not load the savings projection.'),
-                data: (state) {
-                  final projection = projectSavings(snapshot, state, now);
-                  String amount(int? value) => value == null
-                      ? '—'
-                      : formatMinor(value, snapshot.currency);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final point in projection)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            'Next ${point.months} ${point.months == 1 ? 'month' : 'months'}',
-                          ),
-                          subtitle: Text(
-                            '${amount(point.saved)} saved before goal funding',
-                          ),
-                          trailing: Text('${amount(point.unspent)} unspent'),
-                        ),
-                      if (projection.any(
-                        (point) => point.saved == null || point.unspent == null,
-                      ))
-                        const Text(
-                          'A total is unavailable when a required exchange rate is missing or its amount is outside the supported range.',
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
         CashFlowCard(snapshot: snapshot),
         GlassPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Planning tools',
+                context.tr('Planning tools', 'أدوات التخطيط'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               ListTile(
                 leading: const Icon(Icons.pie_chart_outline_rounded),
-                title: const Text('Budgets'),
+                title: Text(context.tr('Budgets', 'الميزانيات')),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => context.push('/budgets'),
               ),
               ListTile(
                 leading: const Icon(Icons.timeline_rounded),
-                title: const Text('Financial planner'),
+                title: Text(context.tr('Financial planner', 'المخطّط المالي')),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => context.push('/planner'),
               ),
@@ -120,15 +69,26 @@ class AnalyticsPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Financial health · $month',
+                context.tr(
+                  'Financial health · $month',
+                  'الصحة المالية · $month',
+                ),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              Text('Combined in ${snapshot.currency}'),
+              Text(
+                context.tr(
+                  'Combined in ${snapshot.currency}',
+                  'الإجمالي بعملة ${snapshot.currency}',
+                ),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Savings rate'),
-                subtitle: const Text(
-                  'Net cash flow divided by recorded income',
+                title: Text(context.tr('Savings rate', 'معدل الادخار')),
+                subtitle: Text(
+                  context.tr(
+                    'Net cash flow divided by recorded income',
+                    'صافي التدفق النقدي مقسومًا على الدخل المسجّل',
+                  ),
                 ),
                 trailing: Text(
                   savingsRate == null
@@ -138,9 +98,17 @@ class AnalyticsPage extends ConsumerWidget {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Expense-to-income ratio'),
-                subtitle: const Text(
-                  'Recorded spending divided by recorded income',
+                title: Text(
+                  context.tr(
+                    'Expense-to-income ratio',
+                    'نسبة المصروفات إلى الدخل',
+                  ),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Recorded spending divided by recorded income',
+                    'الإنفاق المسجّل مقسومًا على الدخل المسجّل',
+                  ),
                 ),
                 trailing: Text(
                   activity == null || activity.income == 0
@@ -151,9 +119,17 @@ class AnalyticsPage extends ConsumerWidget {
               if (activity != null && previous != null && previous.expenses > 0)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Spending compared with last month'),
-                  subtitle: const Text(
-                    'This month to date compared with the full previous month',
+                  title: Text(
+                    context.tr(
+                      'Spending compared with last month',
+                      'الإنفاق مقارنة بالشهر الماضي',
+                    ),
+                  ),
+                  subtitle: Text(
+                    context.tr(
+                      'This month to date compared with the full previous month',
+                      'الإنفاق حتى اليوم مقارنةً بإجمالي الشهر الماضي',
+                    ),
                   ),
                   trailing: Text(
                     '${((activity.expenses - previous.expenses) * 100 / previous.expenses).toStringAsFixed(1)}%',
@@ -168,13 +144,13 @@ class AnalyticsPage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Spending by description',
+                  context.tr('Spending by description', 'الإنفاق حسب الوصف'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 for (final item in top.take(8))
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(item.key),
+                    title: Text(context.categoryLabel(item.key)),
                     trailing: Text(formatMinor(item.value, snapshot.currency)),
                   ),
               ],
@@ -207,21 +183,28 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final balances = report.balances;
     final activity = report.activity;
     final rows = [
-      ('Income', activity?.income),
-      ('Spending net of refunds', activity?.expenses),
-      ('Net cash flow', activity?.cashFlow),
-      ('Assets', balances?.assets),
-      ('Liabilities', balances?.liabilities),
-      ('Net worth', balances?.netWorth),
+      ('Income', 'الدخل', activity?.income),
+      (
+        'Spending net of refunds',
+        'الإنفاق بعد المبالغ المستردّة',
+        activity?.expenses,
+      ),
+      ('Net cash flow', 'صافي التدفق النقدي', activity?.cashFlow),
+      ('Assets', 'الأصول', balances?.assets),
+      ('Liabilities', 'الالتزامات', balances?.liabilities),
+      ('Net worth', 'صافي الثروة', balances?.netWorth),
     ];
     final theme = Theme.of(context);
 
     Future<void> export() async {
       if (!await confirmAction(
         context,
-        'Export unencrypted report?',
-        'The CSV contains financial totals in readable text.',
-        'Export',
+        context.tr('Export unencrypted report?', 'تصدير التقرير دون تشفير؟'),
+        context.tr(
+          'The CSV contains financial totals in readable text.',
+          'يحتوي ملف CSV على الإجماليات المالية بنص يمكن قراءته.',
+        ),
+        context.tr('Export', 'تصدير'),
       )) {
         return;
       }
@@ -229,7 +212,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       try {
         final csv = [
           'Metric,Amount,Currency,Period',
-          for (final (label, amount) in rows)
+          for (final (label, _, amount) in rows)
             '$label,${editMinor(amount!, snapshot.currency)},${snapshot.currency},${monthKey(month)}',
         ].join('\r\n');
         final uri = await FilePicker.saveFile(
@@ -237,13 +220,24 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           bytes: Uint8List.fromList(utf8.encode(csv)),
         );
         if (uri != null && context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Report saved.')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.tr('Report saved.', 'تم حفظ التقرير.')),
+            ),
+          );
         }
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(userError(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(
+                  userError(error),
+                  'تعذّر حفظ التقرير. حاول مرة أخرى.',
+                ),
+              ),
+            ),
+          );
         }
       }
     }
@@ -260,12 +254,12 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     onPressed: () => setState(
                       () => month = DateTime(month.year, month.month - 1),
                     ),
-                    tooltip: 'Previous month',
+                    tooltip: context.tr('Previous month', 'الشهر السابق'),
                     icon: const Icon(Icons.chevron_left),
                   ),
                   Expanded(
                     child: Text(
-                      DateFormat.yMMMM().format(month),
+                      DateFormat.yMMMM(context.finoraDateLocale).format(month),
                       style: theme.textTheme.titleLarge,
                       textAlign: TextAlign.center,
                     ),
@@ -276,16 +270,23 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                         : () => setState(
                             () => month = DateTime(month.year, month.month + 1),
                           ),
-                    tooltip: 'Next month',
+                    tooltip: context.tr('Next month', 'الشهر التالي'),
                     icon: const Icon(Icons.chevron_right),
                   ),
                 ],
               ),
-              Center(child: Text('Combined in ${snapshot.currency}')),
-              for (final (label, amount) in rows)
+              Center(
+                child: Text(
+                  context.tr(
+                    'Combined in ${snapshot.currency}',
+                    'الإجمالي بعملة ${snapshot.currency}',
+                  ),
+                ),
+              ),
+              for (final (label, arabic, amount) in rows)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(label),
+                  title: Text(context.tr(label, arabic)),
                   trailing: Text(
                     amount == null
                         ? '—'
@@ -293,17 +294,25 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   ),
                 ),
               if (report.balanceIssue case final issue?)
-                Text(issue, style: theme.textTheme.bodyMedium),
+                Text(
+                  currencyIssueText(context, issue),
+                  style: theme.textTheme.bodyMedium,
+                ),
               if (report.activityIssue case final issue?)
-                Text(issue, style: theme.textTheme.bodyMedium),
+                Text(
+                  currencyIssueText(context, issue),
+                  style: theme.textTheme.bodyMedium,
+                ),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.tonalIcon(
                   onPressed: balances == null || activity == null
                       ? null
                       : export,
                   icon: const Icon(Icons.download_outlined),
-                  label: const Text('Export report CSV'),
+                  label: Text(
+                    context.tr('Export report CSV', 'تصدير التقرير بصيغة CSV'),
+                  ),
                 ),
               ),
             ],

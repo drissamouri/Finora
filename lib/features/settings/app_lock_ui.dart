@@ -6,8 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/language_field.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/app_lock.dart';
+import '../../core/money.dart';
 
 class AppLockScreen extends StatelessWidget {
   const AppLockScreen({super.key, required this.controller});
@@ -27,19 +30,30 @@ class AppLockScreen extends StatelessWidget {
               builder: (context, _) => switch (controller.phase) {
                 AppLockPhase.locked when controller.isForeground =>
                   _PinUnlockForm(controller: controller),
-                AppLockPhase.locked => const EmptyPanel(
+                AppLockPhase.locked => EmptyPanel(
                   icon: Icons.lock_outline,
-                  title: '${Brand.name} is locked',
-                  detail: 'Return to the app to unlock Finora.',
+                  title: context.tr(
+                    '${Brand.name} is locked',
+                    '${Brand.name} مقفل',
+                  ),
+                  detail: context.tr(
+                    'Return to the app to unlock Finora.',
+                    'عُد إلى التطبيق لفتح قفل Finora.',
+                  ),
                 ),
                 AppLockPhase.unavailable => EmptyPanel(
                   icon: Icons.lock_outline,
-                  title: 'Unable to access PIN settings',
-                  detail:
-                      'Check that this device can access its secure storage.',
+                  title: context.tr(
+                    'Unable to access PIN settings',
+                    'تعذر الوصول إلى إعدادات رمز القفل',
+                  ),
+                  detail: context.tr(
+                    'Check that this device can access its secure storage.',
+                    'تحقق من إمكانية الوصول إلى التخزين الآمن على هذا الجهاز.',
+                  ),
                   action: FilledButton(
                     onPressed: controller.initialize,
-                    child: const Text('Try again'),
+                    child: Text(context.tr('Try again', 'حاول مجددًا')),
                   ),
                 ),
                 _ => const CircularProgressIndicator(),
@@ -88,7 +102,7 @@ class _PinUnlockFormState extends State<_PinUnlockForm> {
 
   Future<void> _unlock() async {
     if (_busy || widget.controller.retryAfter > Duration.zero) return;
-    final pin = _pin.text;
+    final pin = normalizeDigits(_pin.text);
     _pin.clear();
     setState(() {
       _busy = true;
@@ -118,8 +132,13 @@ class _PinUnlockFormState extends State<_PinUnlockForm> {
     final waiting = wait > Duration.zero;
     final seconds = (wait.inMilliseconds / 1000).ceil();
     final hint = waiting
-        ? 'Too many attempts. Try again in $seconds ${seconds == 1 ? 'second' : 'seconds'}.'
-        : _error;
+        ? context.tr(
+            'Too many attempts. Try again in $seconds ${seconds == 1 ? 'second' : 'seconds'}.',
+            'محاولات كثيرة. حاول مجددًا بعد $seconds ث.',
+          )
+        : _error == null
+        ? null
+        : context.localizeMessage(_error!);
     return GlassPanel(
       emphasis: true,
       padding: const EdgeInsets.all(24),
@@ -127,15 +146,20 @@ class _PinUnlockFormState extends State<_PinUnlockForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Align(alignment: Alignment.centerLeft, child: BrandMark()),
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: BrandMark(),
+          ),
           const SizedBox(height: 16),
           Text(
-            '${Brand.name} is locked',
+            context.tr('${Brand.name} is locked', '${Brand.name} مقفل'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 16),
+          const LanguageField(),
+          const SizedBox(height: 12),
           _PinField(
-            label: 'App PIN',
+            label: context.tr('App PIN', 'رمز قفل التطبيق'),
             controller: _pin,
             enabled: !_busy && !waiting,
             autofocus: true,
@@ -157,7 +181,7 @@ class _PinUnlockFormState extends State<_PinUnlockForm> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Unlock'),
+                : Text(context.tr('Unlock', 'فتح القفل')),
           ),
         ],
       ),
@@ -184,20 +208,39 @@ class AppLockSettings extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('App lock', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                context.tr('App lock', 'قفل التطبيق'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               Text(
                 enabled
-                    ? 'The app locks when you leave it or after inactivity.'
-                    : 'Require a PIN when you open or return to the app.',
+                    ? context.tr(
+                        'The app locks when you leave it or after inactivity.',
+                        'يُقفل التطبيق عند مغادرته أو بعد فترة من عدم النشاط.',
+                      )
+                    : context.tr(
+                        'Require a PIN when you open or return to the app.',
+                        'اطلب رمزًا عند فتح التطبيق أو العودة إليه.',
+                      ),
               ),
               const SizedBox(height: 12),
               if (enabled) ...[
                 ChoiceField(
-                  label: 'Lock after inactivity',
+                  label: context.tr(
+                    'Lock after inactivity',
+                    'القفل بعد عدم النشاط',
+                  ),
                   value: lock.timeoutMinutes.toString(),
                   options: AppLockController.timeoutOptions.map(
-                    (minutes, label) => MapEntry(minutes.toString(), label),
+                    (minutes, label) => MapEntry(
+                      minutes.toString(),
+                      context.tr(label, switch (minutes) {
+                        1 => 'دقيقة واحدة',
+                        5 => '٥ دقائق',
+                        _ => '١٥ دقيقة',
+                      }),
+                    ),
                   ),
                   onChanged: (value) async {
                     if (value == null) return;
@@ -205,9 +248,13 @@ class AppLockSettings extends ConsumerWidget {
                       await lock.setTimeout(int.parse(value));
                     } on AppLockException catch (error) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text(error.message)));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              context.localizeMessage(error.message),
+                            ),
+                          ),
+                        );
                       }
                     }
                   },
@@ -222,21 +269,23 @@ class AppLockSettings extends ConsumerWidget {
                     FilledButton.icon(
                       onPressed: lock.lock,
                       icon: const Icon(Icons.lock_outline),
-                      label: const Text('Lock now'),
+                      label: Text(context.tr('Lock now', 'اقفل الآن')),
                     ),
                     OutlinedButton(
                       onPressed: () => edit(_PinAction.change),
-                      child: const Text('Change PIN'),
+                      child: Text(context.tr('Change PIN', 'تغيير رمز القفل')),
                     ),
                     TextButton(
                       onPressed: () => edit(_PinAction.disable),
-                      child: const Text('Turn off app lock'),
+                      child: Text(
+                        context.tr('Turn off app lock', 'إيقاف قفل التطبيق'),
+                      ),
                     ),
                   ] else
                     FilledButton.icon(
                       onPressed: () => edit(_PinAction.enable),
                       icon: const Icon(Icons.lock_outline),
-                      label: const Text('Set up PIN'),
+                      label: Text(context.tr('Set up PIN', 'إعداد رمز القفل')),
                     ),
                 ],
               ),
@@ -248,15 +297,7 @@ class AppLockSettings extends ConsumerWidget {
   }
 }
 
-enum _PinAction {
-  enable('Set up PIN', 'Enable app lock'),
-  change('Change PIN', 'Save new PIN'),
-  disable('Turn off app lock', 'Turn off');
-
-  const _PinAction(this.title, this.label);
-
-  final String title, label;
-}
+enum _PinAction { enable, change, disable }
 
 class _PinEditor extends StatefulWidget {
   const _PinEditor({required this.controller, required this.action});
@@ -304,9 +345,10 @@ class _PinEditorState extends State<_PinEditor> {
   }
 
   Future<void> _save() async {
-    final current = _current.text;
-    final pin = _newPin.text;
-    if (widget.action != _PinAction.disable && pin != _confirm.text) {
+    final current = normalizeDigits(_current.text);
+    final pin = normalizeDigits(_newPin.text);
+    if (widget.action != _PinAction.disable &&
+        pin != normalizeDigits(_confirm.text)) {
       throw const FormatException('The new PINs do not match.');
     }
     _clearFields();
@@ -323,21 +365,44 @@ class _PinEditorState extends State<_PinEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: widget.action.title,
-    action: widget.action.label,
+    title: switch (widget.action) {
+      _PinAction.enable => context.tr('Set up PIN', 'إعداد رمز القفل'),
+      _PinAction.change => context.tr('Change PIN', 'تغيير رمز القفل'),
+      _PinAction.disable => context.tr(
+        'Turn off app lock',
+        'إيقاف قفل التطبيق',
+      ),
+    },
+    action: switch (widget.action) {
+      _PinAction.enable => context.tr('Enable app lock', 'تفعيل قفل التطبيق'),
+      _PinAction.change => context.tr('Save new PIN', 'حفظ الرمز الجديد'),
+      _PinAction.disable => context.tr('Turn off', 'إيقاف'),
+    },
     fields: [
       if (widget.action != _PinAction.enable)
-        _PinField(label: 'Current PIN', controller: _current, autofocus: true),
-      if (widget.action != _PinAction.disable) ...[
-        const Text(AppLockController.pinHint),
-        if (widget.action == _PinAction.enable)
-          const Text('Keep your PIN somewhere safe. It cannot be recovered.'),
         _PinField(
-          label: 'New PIN',
+          label: context.tr('Current PIN', 'الرمز الحالي'),
+          controller: _current,
+          autofocus: true,
+        ),
+      if (widget.action != _PinAction.disable) ...[
+        Text(context.localizeMessage(AppLockController.pinHint)),
+        if (widget.action == _PinAction.enable)
+          Text(
+            context.tr(
+              'Keep your PIN somewhere safe. It cannot be recovered.',
+              'احتفظ برمزك في مكان آمن. لا يمكن استعادته.',
+            ),
+          ),
+        _PinField(
+          label: context.tr('New PIN', 'الرمز الجديد'),
           controller: _newPin,
           autofocus: widget.action == _PinAction.enable,
         ),
-        _PinField(label: 'Confirm new PIN', controller: _confirm),
+        _PinField(
+          label: context.tr('Confirm new PIN', 'تأكيد الرمز الجديد'),
+          controller: _confirm,
+        ),
       ],
     ],
     onSave: _save,
@@ -370,7 +435,9 @@ class _PinField extends StatelessWidget {
     autofillHints: const [],
     keyboardType: TextInputType.number,
     inputFormatters: [
-      FilteringTextInputFormatter.digitsOnly,
+      FilteringTextInputFormatter.allow(
+        RegExp(r'[0-9\u0660-\u0669\u06F0-\u06F9]'),
+      ),
       LengthLimitingTextInputFormatter(12),
     ],
     onSubmitted: onSubmitted,

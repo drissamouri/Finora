@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/exchange_rates.dart';
-import '../../core/ledger.dart';
 import '../../core/money.dart';
 
 class CurrencyRates extends ConsumerWidget {
@@ -20,17 +21,26 @@ class CurrencyRates extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Exchange rates', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            context.tr("Exchange rates", 'أسعار الصرف'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 6),
-          const Text(
-            'Combined reports use the latest rate on or before each posting or balance date. '
-            'A rate works in both directions.',
+          Text(
+            context.tr(
+              'Combined reports use the latest rate on or before each posting or balance date. '
+                  'A rate works in both directions.',
+              'تستخدم التقارير المجمعة أحدث سعر صرف متاح حتى تاريخ المعاملة أو الرصيد. يعمل السعر في الاتجاهين.',
+            ),
           ),
           for (final rate in rates)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(rate.description),
-              subtitle: Text(dateKey(rate.effectiveOn)),
+              subtitle: Text(
+                DateFormat.yMMMd(context.finoraDateLocale)
+                    .format(rate.effectiveOn),
+              ),
               onTap: () => showEditor<bool>(
                 context,
                 _ExchangeRateEditor(
@@ -40,13 +50,16 @@ class CurrencyRates extends ConsumerWidget {
                 ),
               ),
               trailing: IconButton(
-                tooltip: 'Remove ${rate.base}/${rate.quote} exchange rate',
+                tooltip: context.tr(
+                  'Remove ${rate.base}/${rate.quote} exchange rate',
+                  'إزالة سعر صرف ${rate.base}/${rate.quote}',
+                ),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => _remove(context, ref, rate),
               ),
             ),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               icon: const Icon(Icons.add),
               onPressed: () => showEditor<bool>(
@@ -56,7 +69,7 @@ class CurrencyRates extends ConsumerWidget {
                   existing: rates,
                 ),
               ),
-              label: const Text('Add exchange rate'),
+              label: Text(context.tr("Add exchange rate", 'إضافة سعر صرف')),
             ),
           ),
         ],
@@ -71,9 +84,12 @@ class CurrencyRates extends ConsumerWidget {
   ) async {
     if (!await confirmAction(
       context,
-      'Remove exchange rate?',
-      'Combined reports will be recalculated.',
-      'Remove',
+      context.tr("Remove exchange rate?", 'هل تريد إزالة سعر الصرف؟'),
+      context.tr(
+        "Combined reports will be recalculated.",
+        'ستُعاد حسابات التقارير المجمعة.',
+      ),
+      context.tr("Remove", 'إزالة'),
     )) {
       return;
     }
@@ -83,8 +99,9 @@ class CurrencyRates extends ConsumerWidget {
       await repository.deleteExchangeRate(rate);
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(userError(error))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.localizeUserError(error))),
+        );
       }
     }
   }
@@ -125,14 +142,18 @@ class _ExchangeRateEditorState extends ConsumerState<_ExchangeRateEditor> {
     final editing = widget.rate != null;
     final currencies = {for (final code in currencyDigits.keys) code: code};
     return EditorFrame(
-      title: editing ? 'Edit exchange rate' : 'Add exchange rate',
-      action: 'Save exchange rate',
+      title: editing
+          ? context.tr("Edit exchange rate", 'تعديل سعر الصرف')
+          : context.tr("Add exchange rate", 'إضافة سعر صرف'),
+      action: context.tr("Save exchange rate", 'حفظ سعر الصرف'),
       fields: [
         if (editing)
-          Text('$base/$quote · ${dateKey(date)}')
+          Text(
+            '$base/$quote · ${DateFormat.yMMMd(context.finoraDateLocale).format(date)}',
+          )
         else ...[
           ChoiceField(
-            label: 'Base currency',
+            label: context.tr("Base currency", 'العملة الأساسية'),
             value: base,
             options: currencies,
             onChanged: (value) {
@@ -140,7 +161,7 @@ class _ExchangeRateEditorState extends ConsumerState<_ExchangeRateEditor> {
             },
           ),
           ChoiceField(
-            label: 'Quote currency',
+            label: context.tr("Quote currency", 'العملة المقابلة'),
             value: quote,
             options: currencies,
             onChanged: (value) {
@@ -148,7 +169,7 @@ class _ExchangeRateEditorState extends ConsumerState<_ExchangeRateEditor> {
             },
           ),
           DateField(
-            label: 'Effective date',
+            label: context.tr("Effective date", 'تاريخ السريان'),
             value: date,
             lastDate: DateTime.now(),
             onChanged: (value) {
@@ -160,13 +181,18 @@ class _ExchangeRateEditorState extends ConsumerState<_ExchangeRateEditor> {
           controller: amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: '$quote for 1 $base',
+            labelText: context.tr('$quote for 1 $base', '$quote مقابل ١ $base'),
             suffixText: quote,
           ),
         ),
       ],
       onSave: () async {
-        final rate = ExchangeRate(base, quote, date, amount.text);
+        final rate = ExchangeRate(
+          base,
+          quote,
+          date,
+          normalizeDigits(amount.text).replaceAll('٫', '.'),
+        );
         if (!editing && widget.existing.any((item) => item.id == rate.id)) {
           throw const FormatException(
             'This currency pair already has a rate for that date. Edit the saved rate.',

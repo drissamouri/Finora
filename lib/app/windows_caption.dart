@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass.dart';
+import 'localization.dart';
 
 bool get usesWindowsCaption =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -99,6 +100,7 @@ class _WindowsCaptionState extends State<_WindowsCaption> {
       child: Padding(
         padding: const EdgeInsets.only(left: 14, right: 10),
         child: Row(
+          textDirection: TextDirection.ltr,
           children: [
             const BrandMark(size: 22),
             const SizedBox(width: 8),
@@ -127,21 +129,28 @@ class _WindowsCaptionState extends State<_WindowsCaption> {
                   ),
                   onPressed: widget.search,
                   icon: const Icon(Icons.search_rounded, size: 16),
-                  label: const Text(
-                    'Search Finora',
+                  label: Text(
+                    context.tr('Search Finora', 'البحث في Finora'),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
             const Spacer(),
-            _button('Minimize', Icons.remove, 'minimize'),
+            _button(context.tr('Minimize', 'تصغير'), Icons.remove, 'minimize'),
             _button(
-              _maximized ? 'Restore window' : 'Maximize',
+              _maximized
+                  ? context.tr('Restore window', 'استعادة النافذة')
+                  : context.tr('Maximize', 'تكبير'),
               _maximized ? Icons.filter_none_rounded : Icons.crop_square,
               'toggleMaximize',
               hovered: _maximizeHovered,
             ),
-            _button('Close', Icons.close_rounded, 'close', close: true),
+            _button(
+              context.tr('Close', 'إغلاق'),
+              Icons.close_rounded,
+              'close',
+              close: true,
+            ),
           ],
         ),
       ),

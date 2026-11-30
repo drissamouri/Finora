@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/budgeting.dart';
 import '../../core/ledger.dart';
@@ -30,6 +31,9 @@ class DashboardPlans extends ConsumerWidget {
     final currency = snapshot.currency;
     final theme = Theme.of(context);
     final now = dayOnly(today);
+    final locale = context.finoraDateLocale;
+    final monthLabel = DateFormat.MMMM(locale).format(now);
+    final dueDateLabel = DateFormat.MMMd(locale);
     final end = DateTime(now.year, now.month, now.day + 30);
     final monthEnd = DateTime(now.year, now.month + 1, 0);
     final eligible = {
@@ -84,13 +88,13 @@ class DashboardPlans extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Available to spend',
+                        context.tr('Available to spend', 'المتاح للإنفاق'),
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
                     TextButton(
                       onPressed: () => context.go('/settings'),
-                      child: const Text('Set reserve'),
+                      child: Text(context.tr('Set reserve', 'تعيين الاحتياطي')),
                     ),
                   ],
                 ),
@@ -100,8 +104,12 @@ class DashboardPlans extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Estimate for $currency accounts for the rest of ${DateFormat.MMMM().format(now)}. '
-                  'Cash minus remaining plans and upcoming bills, goal allocations, and your reserve.',
+                  context.tr(
+                    'Estimate for $currency accounts for the rest of $monthLabel. '
+                        'Cash minus remaining plans and upcoming bills, goal allocations, and your reserve.',
+                    'تقدير لحسابات $currency لبقية شهر $monthLabel. '
+                        'الرصيد النقدي مطروحًا منه الالتزامات المتبقية والفواتير المقبلة ومخصصات الأهداف والاحتياطي.',
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
@@ -110,12 +118,23 @@ class DashboardPlans extends ConsumerWidget {
                   runSpacing: 6,
                   children: [
                     Text(
-                      'Plans and bills · ${formatMinor(result.planned, currency)}',
+                      context.tr(
+                        'Plans and bills · ${formatMinor(result.planned, currency)}',
+                        'الالتزامات والفواتير · ${formatMinor(result.planned, currency)}',
+                      ),
                     ),
                     Text(
-                      'Goal allocations · ${formatMinor(result.allocations, currency)}',
+                      context.tr(
+                        'Goal allocations · ${formatMinor(result.allocations, currency)}',
+                        'مخصصات الأهداف · ${formatMinor(result.allocations, currency)}',
+                      ),
                     ),
-                    Text('Reserve · ${formatMinor(result.reserve, currency)}'),
+                    Text(
+                      context.tr(
+                        'Reserve · ${formatMinor(result.reserve, currency)}',
+                        'الاحتياطي · ${formatMinor(result.reserve, currency)}',
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -133,13 +152,16 @@ class DashboardPlans extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Upcoming payments · $currency accounts',
+                        context.tr(
+                          'Upcoming payments · $currency accounts',
+                          'الدفعات المقبلة · حسابات $currency',
+                        ),
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
                     TextButton(
                       onPressed: () => context.go('/calendar'),
-                      child: const Text('Calendar'),
+                      child: Text(context.tr('Calendar', 'التقويم')),
                     ),
                   ],
                 ),
@@ -147,7 +169,7 @@ class DashboardPlans extends ConsumerWidget {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(item.title),
-                    subtitle: Text(DateFormat.MMMd().format(item.date)),
+                    subtitle: Text(dueDateLabel.format(item.date)),
                     leading: const Icon(Icons.event_outlined),
                     trailing: Text(formatMinor(item.minor, currency)),
                   ),

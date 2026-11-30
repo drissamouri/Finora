@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -36,8 +37,14 @@ class SubscriptionsPage extends ConsumerWidget {
 
     return state.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) =>
-          const Center(child: Text('Could not load subscriptions.')),
+      error: (_, _) => Center(
+        child: Text(
+          context.tr(
+            'Could not load subscriptions.',
+            'تعذّر تحميل الاشتراكات.',
+          ),
+        ),
+      ),
       data: (data) {
         final today = dayOnly(DateTime.now());
         final accounts = {for (final item in snapshot.accounts) item.id: item};
@@ -74,13 +81,15 @@ class SubscriptionsPage extends ConsumerWidget {
             if (subscriptions.isEmpty)
               EmptyPanel(
                 icon: Icons.subscriptions_outlined,
-                title: 'Track your subscriptions',
-                detail:
-                    'Choose a payment account, amount, and billing frequency.',
+                title: context.tr('Track your subscriptions', 'تابع اشتراكاتك'),
+                detail: context.tr(
+                  'Choose a payment account, amount, and billing frequency.',
+                  'اختر حساب الدفع والمبلغ ووتيرة الفوترة.',
+                ),
                 action: FilledButton.icon(
                   onPressed: edit,
                   icon: const Icon(Icons.add),
-                  label: const Text('Add subscription'),
+                  label: Text(context.tr('Add subscription', 'إضافة اشتراك')),
                 ),
               )
             else ...[
@@ -94,18 +103,26 @@ class SubscriptionsPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Active subscriptions',
+                          context.tr(
+                            'Active subscriptions',
+                            'الاشتراكات النشطة',
+                          ),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         Text(
-                          '${formatMinor(monthly, snapshot.currency)} monthly equivalent',
+                          context.tr(
+                            '${formatMinor(monthly, snapshot.currency)} monthly equivalent',
+                            'المعادل الشهري ${formatMinor(monthly, snapshot.currency)}',
+                          ),
                         ),
                       ],
                     ),
                     FilledButton.tonalIcon(
                       onPressed: edit,
                       icon: const Icon(Icons.add),
-                      label: const Text('Add subscription'),
+                      label: Text(
+                        context.tr('Add subscription', 'إضافة اشتراك'),
+                      ),
                     ),
                   ],
                 ),
@@ -119,10 +136,13 @@ class SubscriptionsPage extends ConsumerWidget {
                         leading: const Icon(Icons.subscriptions_outlined),
                         title: Text(rule.title),
                         subtitle: Text(
-                          '${rule.schedule.cadence.label} · ${formatMinor(rule.minor, accounts[rule.accountId]!.currency)}${rule.active ? '' : ' · Paused'}',
+                          '${_cadenceLabel(context, rule.schedule.cadence)} · ${formatMinor(rule.minor, accounts[rule.accountId]!.currency)}${rule.active ? '' : context.tr(' · Paused', ' · متوقف مؤقتاً')}',
                         ),
                         trailing: IconButton(
-                          tooltip: 'Delete ${rule.title}',
+                          tooltip: context.tr(
+                            'Delete ${rule.title}',
+                            'حذف ${rule.title}',
+                          ),
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () => _delete(context, ref, rule),
                         ),
@@ -141,12 +161,21 @@ class SubscriptionsPage extends ConsumerWidget {
                               } catch (error) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(userError(error))),
+                                    SnackBar(
+                                      content: Text(
+                                        context.tr(
+                                          userError(error),
+                                          'تعذّر تسجيل الدفعة. حاول مجدداً.',
+                                        ),
+                                      ),
+                                    ),
                                   );
                                 }
                               }
                             },
-                            child: const Text('Record due'),
+                            child: Text(
+                              context.tr('Record due', 'تسجيل الدفعة المستحقة'),
+                            ),
                           ),
                         ),
                     ],
@@ -166,10 +195,13 @@ class SubscriptionsPage extends ConsumerWidget {
   ) async {
     final confirmed = await confirmAction(
       context,
-      'Delete ${rule.title}?',
-      'This removes the payment schedule from Finora. '
-          'Previously recorded payments stay in Finora.',
-      'Delete subscription',
+      context.tr('Delete ${rule.title}?', 'حذف ${rule.title}؟'),
+      context.tr(
+        'This removes the payment schedule from Finora. '
+            'Previously recorded payments stay in Finora.',
+        'يُزال جدول الدفع من Finora. تبقى الدفعات المسجّلة سابقاً في Finora.',
+      ),
+      context.tr('Delete subscription', 'حذف الاشتراك'),
       destructive: true,
     );
     if (!confirmed || !context.mounted) return;
@@ -178,12 +210,55 @@ class SubscriptionsPage extends ConsumerWidget {
       await repository.deleteSubscription(rule.id);
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(userError(error))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(userError(error), 'تعذّر حذف الاشتراك. حاول مجدداً.'),
+            ),
+          ),
+        );
       }
     }
   }
 }
+
+String _cadenceLabel(BuildContext context, Cadence cadence) =>
+    context.tr(cadence.label, switch (cadence) {
+      Cadence.daily => 'يومياً',
+      Cadence.weekly => 'أسبوعياً',
+      Cadence.fortnightly => 'كل أسبوعين',
+      Cadence.monthly => 'شهرياً',
+      Cadence.quarterly => 'كل ثلاثة أشهر',
+      Cadence.yearly => 'سنوياً',
+      Cadence.custom => 'فاصل زمني مخصّص بالأيام',
+    });
+
+String _categoryLabel(BuildContext context, String category) =>
+    context.tr(category, switch (category) {
+      'Groceries' => 'البقالة',
+      'Dining' => 'المطاعم',
+      'Housing' => 'السكن',
+      'Utilities' => 'فواتير الخدمات',
+      'Transport' => 'النقل',
+      'Health' => 'الصحة',
+      'Shopping' => 'التسوق',
+      'Travel' => 'السفر',
+      'Entertainment' => 'الترفيه',
+      'Subscriptions' => 'الاشتراكات',
+      'Interest' => 'الفوائد',
+      'Salary' => 'الراتب',
+      'Other income' => 'دخل آخر',
+      'Uncategorized' => 'غير مصنّف',
+      _ => category,
+    });
+
+int? _parseInterval(String text) => int.tryParse(
+  text.replaceAllMapped(RegExp(r'[٠-٩۰-۹]'), (match) {
+    final digit = match[0]!.codeUnitAt(0);
+    final zero = digit >= 0x6f0 ? 0x6f0 : 0x660;
+    return (digit - zero).toString();
+  }),
+);
 
 class RuleEditor extends ConsumerStatefulWidget {
   const RuleEditor({
@@ -247,31 +322,33 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
   Widget build(BuildContext context) => EditorFrame(
     title: widget.subscriptionsOnly
         ? widget.rule == null
-              ? 'Add subscription'
-              : 'Edit subscription'
+              ? context.tr('Add subscription', 'إضافة اشتراك')
+              : context.tr('Edit subscription', 'تعديل الاشتراك')
         : widget.rule == null
-        ? 'New recurring payment'
-        : 'Edit recurring payment',
-    action: widget.subscriptionsOnly ? 'Save subscription' : 'Save rule',
+        ? context.tr('New recurring payment', 'دفعة متكررة جديدة')
+        : context.tr('Edit recurring payment', 'تعديل الدفعة المتكررة'),
+    action: widget.subscriptionsOnly
+        ? context.tr('Save subscription', 'حفظ الاشتراك')
+        : context.tr('Save rule', 'حفظ قاعدة التكرار'),
     fields: [
       TextField(
         controller: name,
-        decoration: const InputDecoration(labelText: 'Name'),
+        decoration: InputDecoration(labelText: context.tr('Name', 'الاسم')),
       ),
       if (!widget.subscriptionsOnly)
         ChoiceField(
-          label: 'Type',
+          label: context.tr('Type', 'النوع'),
           value: kind,
           options: {
-            EntryKind.income: EntryKind.income.label,
-            EntryKind.expense: EntryKind.expense.label,
+            EntryKind.income: context.tr(EntryKind.income.label, 'دخل'),
+            EntryKind.expense: context.tr(EntryKind.expense.label, 'مصروف'),
           },
           onChanged: (value) {
             if (value != null) setState(() => kind = value);
           },
         ),
       ChoiceField(
-        label: 'Account',
+        label: context.tr('Account', 'الحساب'),
         value: account,
         options: {for (final item in accounts) item.id: item.name},
         onChanged: (value) {
@@ -280,15 +357,20 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
       ),
       AmountField(controller: amount, currency: currency),
       ChoiceField(
-        label: 'Category (optional)',
+        label: context.tr('Category (optional)', 'الفئة (اختياري)'),
         value: category,
-        options: {for (final item in widget.snapshot.categories) item: item},
+        options: {
+          for (final item in widget.snapshot.categories)
+            item: _categoryLabel(context, item),
+        },
         onChanged: (value) => setState(() => category = value),
       ),
       ChoiceField(
-        label: 'Frequency',
+        label: context.tr('Frequency', 'وتيرة التكرار'),
         value: cadence,
-        options: {for (final item in Cadence.values) item: item.label},
+        options: {
+          for (final item in Cadence.values) item: _cadenceLabel(context, item),
+        },
         onChanged: (value) {
           if (value != null) setState(() => cadence = value);
         },
@@ -297,17 +379,19 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
         TextField(
           controller: interval,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Every how many days?'),
+          decoration: InputDecoration(
+            labelText: context.tr('Every how many days?', 'كل كم يوم؟'),
+          ),
         ),
       DateField(
-        label: 'Start date',
+        label: context.tr('Start date', 'تاريخ البدء'),
         value: start,
         onChanged: (value) {
           if (value != null) setState(() => start = value);
         },
       ),
       DateField(
-        label: 'End date (optional)',
+        label: context.tr('End date (optional)', 'تاريخ الانتهاء (اختياري)'),
         optional: true,
         value: until,
         onChanged: (value) => setState(() => until = value),
@@ -315,21 +399,28 @@ class _RuleEditorState extends ConsumerState<RuleEditor> {
       if (!widget.subscriptionsOnly && kind == EntryKind.expense)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Subscription'),
+          title: Text(context.tr('Subscription', 'اشتراك')),
           value: subscription,
           onChanged: (value) => setState(() => subscription = value),
         ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Active'),
+        title: Text(context.tr('Active', 'نشط')),
         value: active,
         onChanged: (value) => setState(() => active = value),
       ),
     ],
     onSave: () async {
-      final every = cadence == Cadence.custom ? int.tryParse(interval.text) : 1;
+      final every = cadence == Cadence.custom
+          ? _parseInterval(interval.text)
+          : 1;
       if (every == null || every < 1 || every > 3650) {
-        throw const FormatException('Enter an interval from 1 to 3,650 days.');
+        throw FormatException(
+          context.tr(
+            'Enter an interval from 1 to 3,650 days.',
+            'أدخل فاصلاً زمنياً من ١ إلى ٣٬٦٥٠ يوماً.',
+          ),
+        );
       }
       final repository = await ref.read(recurringRepositoryProvider.future);
       await repository.save(
@@ -374,6 +465,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     if (snapshot == null || state == null) {
       return const Center(child: CircularProgressIndicator());
     }
+    final locale = context.finoraDateLocale;
+    final shortDate = DateFormat.MMMd(locale);
     final first = switch (window) {
       _Window.day => anchor,
       _Window.week => DateTime(
@@ -426,10 +519,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SegmentedButton<_Window>(
-                segments: const [
-                  ButtonSegment(value: _Window.day, label: Text('Day')),
-                  ButtonSegment(value: _Window.week, label: Text('Week')),
-                  ButtonSegment(value: _Window.month, label: Text('Month')),
+                segments: [
+                  ButtonSegment(
+                    value: _Window.day,
+                    label: Text(context.tr('Day', 'يوم')),
+                  ),
+                  ButtonSegment(
+                    value: _Window.week,
+                    label: Text(context.tr('Week', 'أسبوع')),
+                  ),
+                  ButtonSegment(
+                    value: _Window.month,
+                    label: Text(context.tr('Month', 'شهر')),
+                  ),
                 ],
                 selected: {window},
                 onSelectionChanged: (value) => setState(() {
@@ -441,21 +543,21 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Previous period',
+                    tooltip: context.tr('Previous period', 'الفترة السابقة'),
                     icon: const Icon(Icons.chevron_left),
                     onPressed: () => move(-1),
                   ),
                   Expanded(
                     child: Text(
                       window == _Window.month
-                          ? DateFormat.yMMMM().format(first)
-                          : '${DateFormat.MMMd().format(first)}${first == last ? '' : ' – ${DateFormat.MMMd().format(last)}'}',
+                          ? DateFormat.yMMMM(locale).format(first)
+                          : '${shortDate.format(first)}${first == last ? '' : ' – ${shortDate.format(last)}'}',
                       style: Theme.of(context).textTheme.titleMedium,
                       textAlign: TextAlign.center,
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Next period',
+                    tooltip: context.tr('Next period', 'الفترة التالية'),
                     icon: const Icon(Icons.chevron_right),
                     onPressed: () => move(1),
                   ),
@@ -465,10 +567,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           ),
         ),
         if (events.isEmpty && goals.isEmpty)
-          const EmptyPanel(
+          EmptyPanel(
             icon: Icons.event_available_outlined,
-            title: 'Nothing scheduled',
-            detail: 'Recurring payments and savings target dates appear here.',
+            title: context.tr('Nothing scheduled', 'لا توجد مواعيد مجدولة'),
+            detail: context.tr(
+              'Recurring payments and savings target dates appear here.',
+              'تظهر هنا الدفعات المتكررة والتواريخ المستهدفة للادخار.',
+            ),
           ),
         if (events.isNotEmpty || goals.isNotEmpty)
           GlassPanel(
@@ -489,21 +594,30 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                               : Icons.event_repeat,
                         ),
                         subtitle: Text(
-                          '${DateFormat.MMMd().format(event.date)} · ${formatMinor(event.rule.minor, account.currency)}',
+                          '${shortDate.format(event.date)} · ${formatMinor(event.rule.minor, account.currency)}',
                         ),
                         trailing: posted
-                            ? const Tooltip(
-                                message: 'Already recorded',
-                                child: Icon(Icons.check_circle_outline),
+                            ? Tooltip(
+                                message: context.tr(
+                                  'Already recorded',
+                                  'مسجّلة بالفعل',
+                                ),
+                                child: const Icon(Icons.check_circle_outline),
                               )
                             : due && !account.archived
                             ? TextButton(
                                 onPressed: () async {
                                   if (!await confirmAction(
                                     context,
-                                    'Record this occurrence?',
-                                    'It will be added to your transactions.',
-                                    'Record',
+                                    context.tr(
+                                      'Record this occurrence?',
+                                      'تسجيل هذه الدفعة؟',
+                                    ),
+                                    context.tr(
+                                      'It will be added to your transactions.',
+                                      'ستُضاف إلى معاملاتك.',
+                                    ),
+                                    context.tr('Record', 'تسجيل'),
                                   )) {
                                     return;
                                   }
@@ -521,13 +635,18 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(
                                             SnackBar(
-                                              content: Text(userError(error)),
+                                              content: Text(
+                                                context.tr(
+                                                  userError(error),
+                                                  'تعذّر تسجيل الدفعة. حاول مجدداً.',
+                                                ),
+                                              ),
                                             ),
                                           );
                                     }
                                   }
                                 },
-                                child: const Text('Record'),
+                                child: Text(context.tr('Record', 'تسجيل')),
                               )
                             : null,
                       );
@@ -536,14 +655,17 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 if (events.length > scrollLimit)
                   TextButton(
                     onPressed: () => setState(() => scrollLimit += 60),
-                    child: const Text('Show more'),
+                    child: Text(context.tr('Show more', 'عرض المزيد')),
                   ),
                 for (final goal in goals)
                   ListTile(
                     leading: const Icon(Icons.flag_outlined),
                     title: Text(goal.name),
                     subtitle: Text(
-                      'Savings target · ${DateFormat.MMMd().format(goal.due!)}',
+                      context.tr(
+                        'Savings target · ${shortDate.format(goal.due!)}',
+                        'هدف الادخار · ${shortDate.format(goal.due!)}',
+                      ),
                     ),
                   ),
               ],

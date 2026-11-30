@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
+import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
@@ -29,22 +31,24 @@ class AccountsPage extends ConsumerWidget {
         if (accounts.isEmpty)
           EmptyPanel(
             icon: Icons.account_balance_wallet_outlined,
-            title: 'Add your first account',
-            detail:
-                'Track a bank account, cash wallet, loan, or savings balance.',
+            title: context.tr('Add your first account', 'أضف حسابك الأول'),
+            detail: context.tr(
+              'Track a bank account, cash wallet, loan, or savings balance.',
+              'تابع حساباً مصرفياً أو محفظة نقدية أو قرضاً أو رصيد ادخار.',
+            ),
             action: FilledButton.icon(
               onPressed: add,
               icon: const Icon(Icons.add),
-              label: const Text('Add account'),
+              label: Text(context.tr('Add account', 'إضافة حساب')),
             ),
           )
         else ...[
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: FilledButton.tonalIcon(
               onPressed: add,
               icon: const Icon(Icons.add),
-              label: const Text('Add account'),
+              label: Text(context.tr('Add account', 'إضافة حساب')),
             ),
           ),
           for (final account in accounts)
@@ -56,7 +60,7 @@ class AccountsPage extends ConsumerWidget {
                 ),
                 title: Text(account.name),
                 subtitle: Text(
-                  '${account.kind.label} · ${account.currency}${account.archived ? ' · Archived' : ''}',
+                  '${_accountKindLabel(context, account.kind)} · ${account.currency}${account.archived ? context.tr(' · Archived', ' · مؤرشف') : ''}',
                 ),
                 trailing: Text(
                   formatMinor(balances[account.id]!, account.currency),
@@ -70,6 +74,18 @@ class AccountsPage extends ConsumerWidget {
     );
   }
 }
+
+String _accountKindLabel(BuildContext context, AccountKind kind) =>
+    context.tr(kind.label, switch (kind) {
+      AccountKind.cash => 'محفظة نقدية',
+      AccountKind.checking => 'حساب جارٍ',
+      AccountKind.savings => 'حساب ادخار',
+      AccountKind.creditCard => 'بطاقة ائتمان',
+      AccountKind.loan => 'قرض',
+      AccountKind.investment => 'استثمار',
+      AccountKind.asset => 'أصل آخر',
+      AccountKind.liability => 'التزام آخر',
+    });
 
 IconData accountIcon(AccountKind kind) => switch (kind) {
   AccountKind.savings => Icons.savings_outlined,
@@ -114,18 +130,27 @@ class _AccountEditorState extends ConsumerState<AccountEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: widget.account == null ? 'New account' : 'Edit account',
-    action: widget.account == null ? 'Create account' : 'Save account',
+    title: widget.account == null
+        ? context.tr('New account', 'حساب جديد')
+        : context.tr('Edit account', 'تعديل الحساب'),
+    action: widget.account == null
+        ? context.tr('Create account', 'إنشاء حساب')
+        : context.tr('Save account', 'حفظ الحساب'),
     fields: [
       TextField(
         controller: name,
-        decoration: const InputDecoration(labelText: 'Account name'),
+        decoration: InputDecoration(
+          labelText: context.tr('Account name', 'اسم الحساب'),
+        ),
       ),
       if (widget.account == null) ...[
         ChoiceField(
-          label: 'Account type',
+          label: context.tr('Account type', 'نوع الحساب'),
           value: kind,
-          options: {for (final kind in AccountKind.values) kind: kind.label},
+          options: {
+            for (final kind in AccountKind.values)
+              kind: _accountKindLabel(context, kind),
+          },
           onChanged: (value) {
             if (value != null) setState(() => kind = value);
           },
@@ -138,12 +163,16 @@ class _AccountEditorState extends ConsumerState<AccountEditor> {
           controller: opening,
           currency: currency,
           signed: !kind.isLiability,
-          label: kind.isLiability ? 'Opening balance owed' : 'Opening balance',
+          label: kind.isLiability
+              ? context.tr('Opening balance owed', 'الرصيد المستحق عند البداية')
+              : context.tr('Opening balance', 'الرصيد الافتتاحي'),
         ),
       ],
       TextField(
         controller: notes,
-        decoration: const InputDecoration(labelText: 'Notes (optional)'),
+        decoration: InputDecoration(
+          labelText: context.tr('Notes (optional)', 'ملاحظات (اختياري)'),
+        ),
       ),
     ],
     onSave: () async {
@@ -183,9 +212,9 @@ void showAccountDetails(BuildContext context, String accountId) {
             .where((account) => account.id == accountId)
             .firstOrNull;
         if (snapshot == null || account == null) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Account unavailable.'),
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(context.tr('Account unavailable.', 'الحساب غير متاح.')),
           );
         }
         final balance = snapshot
@@ -214,7 +243,7 @@ void showAccountDetails(BuildContext context, String accountId) {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    tooltip: 'Close',
+                    tooltip: context.tr('Close', 'إغلاق'),
                     icon: const Icon(Icons.close),
                   ),
                 ],
@@ -223,7 +252,7 @@ void showAccountDetails(BuildContext context, String accountId) {
                 formatMinor(balance, account.currency),
                 style: Theme.of(context).textTheme.headlineLarge,
               ),
-              Text(account.kind.label),
+              Text(_accountKindLabel(context, account.kind)),
               if (account.notes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -243,7 +272,7 @@ void showAccountDetails(BuildContext context, String accountId) {
                         account: account,
                       );
                     },
-                    child: const Text('Edit account'),
+                    child: Text(context.tr('Edit account', 'تعديل الحساب')),
                   ),
                   if (!account.archived)
                     OutlinedButton(
@@ -257,19 +286,27 @@ void showAccountDetails(BuildContext context, String accountId) {
                           initialAccount: account.id,
                         );
                       },
-                      child: const Text('Adjust balance'),
+                      child: Text(context.tr('Adjust balance', 'تسوية الرصيد')),
                     ),
                   TextButton(
                     onPressed: () async {
                       final confirmed = await confirmAction(
                         context,
                         account.archived
-                            ? 'Restore account?'
-                            : 'Archive account?',
+                            ? context.tr('Restore account?', 'استعادة الحساب؟')
+                            : context.tr('Archive account?', 'أرشفة الحساب؟'),
                         account.archived
-                            ? 'You can post new transactions to this account again.'
-                            : 'Existing transactions and balances remain in Finora.',
-                        account.archived ? 'Restore' : 'Archive',
+                            ? context.tr(
+                                'You can post new transactions to this account again.',
+                                'يمكنك تسجيل معاملات جديدة في هذا الحساب مجدداً.',
+                              )
+                            : context.tr(
+                                'Existing transactions and balances remain in Finora.',
+                                'تبقى المعاملات والأرصدة الحالية في Finora.',
+                              ),
+                        account.archived
+                            ? context.tr('Restore', 'استعادة')
+                            : context.tr('Archive', 'أرشفة'),
                       );
                       if (!confirmed || !context.mounted) return;
                       try {
@@ -285,12 +322,23 @@ void showAccountDetails(BuildContext context, String accountId) {
                       } catch (error) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(userError(error))),
+                            SnackBar(
+                              content: Text(
+                                context.tr(
+                                  userError(error),
+                                  'تعذّر تحديث الحساب. حاول مجدداً.',
+                                ),
+                              ),
+                            ),
                           );
                         }
                       }
                     },
-                    child: Text(account.archived ? 'Restore' : 'Archive'),
+                    child: Text(
+                      account.archived
+                          ? context.tr('Restore', 'استعادة')
+                          : context.tr('Archive', 'أرشفة'),
+                    ),
                   ),
                   TextButton(
                     style: TextButton.styleFrom(
@@ -299,9 +347,15 @@ void showAccountDetails(BuildContext context, String accountId) {
                     onPressed: () async {
                       final confirmed = await confirmAction(
                         context,
-                        'Delete ${account.name}?',
-                        'This permanently deletes the account, its transactions, and its schedules. Shared transfers are removed from both accounts. Linked goals switch to manual funding.',
-                        'Delete account',
+                        context.tr(
+                          'Delete ${account.name}?',
+                          'حذف ${account.name}؟',
+                        ),
+                        context.tr(
+                          'This permanently deletes the account, its transactions, and its schedules. Shared transfers are removed from both accounts. Linked goals switch to manual funding.',
+                          'يؤدي هذا إلى حذف الحساب ومعاملاته وجدوله نهائياً. تُزال التحويلات المشتركة من كلا الحسابين. تتحول الأهداف المرتبطة إلى التمويل اليدوي.',
+                        ),
+                        context.tr('Delete account', 'حذف الحساب'),
                         destructive: true,
                       );
                       if (!confirmed || !context.mounted) return;
@@ -317,26 +371,39 @@ void showAccountDetails(BuildContext context, String accountId) {
                       } catch (error) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(userError(error))),
+                            SnackBar(
+                              content: Text(
+                                context.tr(
+                                  userError(error),
+                                  'تعذّر حذف الحساب. حاول مجدداً.',
+                                ),
+                              ),
+                            ),
                           );
                         }
                       }
                     },
-                    child: const Text('Delete account'),
+                    child: Text(context.tr('Delete account', 'حذف الحساب')),
                   ),
                 ],
               ),
               if (history.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text(
-                  'Account activity',
+                  context.tr('Account activity', 'نشاط الحساب'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 for (final entry in history)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(entry.title),
-                    subtitle: Text(dateKey(entry.date)),
+                    subtitle: Text(
+                      context.tr(
+                        dateKey(entry.date),
+                        DateFormat.yMMMd(context.finoraDateLocale)
+                            .format(entry.date),
+                      ),
+                    ),
                     trailing: Text(
                       formatMinor(
                         entry.accountId == account.id
