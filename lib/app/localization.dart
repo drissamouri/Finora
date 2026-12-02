@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/ledger.dart';
+import '../core/finora_data.dart';
 import '../core/planning.dart';
 
 const finoraLocales = [Locale('en'), Locale('ar')];

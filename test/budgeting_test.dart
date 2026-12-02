@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/budgeting.dart';
-import 'package:glassledger/core/ledger.dart';
+import 'package:finora/core/budgeting.dart';
+import 'package:finora/core/finora_data.dart';
 
 void main() {
   test(

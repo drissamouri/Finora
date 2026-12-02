@@ -6,7 +6,7 @@ import '../../app/forms.dart';
 import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/planning.dart';
 import '../../core/recurring_repository.dart';
@@ -21,8 +21,8 @@ class GoalsPage extends ConsumerWidget {
     if (snapshot == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final sources = snapshot.accounts
-        .where((item) => item.kind.isCash && !item.archived)
+    final sources = snapshot.activeAccounts
+        .where((item) => item.kind.isCash)
         .toList();
     final schedules = ref.watch(recurringProvider).value;
     final fundingByGoal = {
@@ -531,10 +531,8 @@ void showGoalDetails(BuildContext parent, String goalId) {
                       funding: funding,
                       accounts: [
                         ?source,
-                        for (final account in snapshot.accounts)
+                        for (final account in snapshot.activeAccounts)
                           if (account.id != source?.id &&
-                              account.id != goal.savingsAccountId &&
-                              !account.archived &&
                               account.kind.isCash &&
                               account.currency == goal.currency)
                             account,
@@ -583,12 +581,32 @@ void showGoalDetails(BuildContext parent, String goalId) {
                   context.tr('Simulate contributions', 'محاكاة المساهمات'),
                 ),
               ),
-              if (savings != null)
+              if (savings != null &&
+                  !savings.archived &&
+                  goal.allocated > 0 &&
+                  snapshot.activeAccounts.any(
+                    (account) =>
+                        account.kind.isCash &&
+                        account.currency == goal.currency,
+                  ))
                 TextButton.icon(
-                  onPressed: () => showAccountDetails(context, savings.id),
+                  onPressed: () => showEditor<bool>(
+                    context,
+                    _GoalWithdrawal(
+                      goal: goal,
+                      accounts: snapshot.activeAccounts
+                          .where(
+                            (account) =>
+                                account.kind.isCash &&
+                                account.currency == goal.currency,
+                          )
+                          .toList(),
+                      sourceId: source?.id,
+                    ),
+                  ),
                   icon: const Icon(Icons.savings_outlined),
                   label: Text(
-                    context.tr('Manage savings account', 'إدارة حساب الادخار'),
+                    context.tr('Withdraw from goal', 'السحب من الهدف'),
                   ),
                 ),
               TextButton(
@@ -674,6 +692,61 @@ class ContributionEditor extends ConsumerStatefulWidget {
   final LedgerGoal goal;
   @override
   ConsumerState<ContributionEditor> createState() => _ContributionEditorState();
+}
+
+class _GoalWithdrawal extends ConsumerStatefulWidget {
+  const _GoalWithdrawal({
+    required this.goal,
+    required this.accounts,
+    required this.sourceId,
+  });
+
+  final LedgerGoal goal;
+  final List<LedgerAccount> accounts;
+  final String? sourceId;
+
+  @override
+  ConsumerState<_GoalWithdrawal> createState() => _GoalWithdrawalState();
+}
+
+class _GoalWithdrawalState extends ConsumerState<_GoalWithdrawal> {
+  final amount = TextEditingController();
+  late String accountId =
+      widget.accounts
+          .where((account) => account.id == widget.sourceId)
+          .firstOrNull
+          ?.id ??
+      widget.accounts.first.id;
+
+  @override
+  void dispose() {
+    amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => EditorFrame(
+    title: context.tr('Withdraw from goal', 'السحب من الهدف'),
+    action: context.tr('Withdraw', 'سحب'),
+    fields: [
+      ChoiceField(
+        label: context.tr('Return to account', 'إعادة إلى الحساب'),
+        value: accountId,
+        options: {
+          for (final account in widget.accounts) account.id: account.name,
+        },
+        onChanged: (value) {
+          if (value != null) setState(() => accountId = value);
+        },
+      ),
+      AmountField(controller: amount, currency: widget.goal.currency),
+    ],
+    onSave: () async {
+      final minor = parseMinor(amount.text, widget.goal.currency);
+      final repository = await ref.read(recurringRepositoryProvider.future);
+      await repository.withdrawFromGoal(widget.goal.id, accountId, minor);
+    },
+  );
 }
 
 class _ContributionEditorState extends ConsumerState<ContributionEditor> {

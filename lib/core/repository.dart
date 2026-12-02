@@ -4,7 +4,7 @@ import 'package:uuid/uuid.dart';
 import 'currency_reporting.dart';
 import 'database.dart';
 import 'exchange_rates.dart';
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'money.dart';
 
 const newId = Uuid();
@@ -53,6 +53,9 @@ class LedgerSnapshot {
     return accounts.where((account) => !goalSavings.contains(account.id));
   }
 
+  Iterable<LedgerAccount> get activeAccounts =>
+      standaloneAccounts.where((account) => !account.archived);
+
   LedgerSummary summary(DateTime now, {String? currency}) =>
       LedgerSummary.calculate(
         accounts,
@@ -68,6 +71,7 @@ class LedgerSnapshot {
         entries,
         currency: currency ?? this.currency,
         rates: rates,
+        balanceAccounts: standaloneAccounts,
         start: monthOnly(through),
         through: through,
       );

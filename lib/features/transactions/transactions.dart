@@ -6,7 +6,7 @@ import '../../app/forms.dart';
 import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/recurring_repository.dart';
 import '../../core/repository.dart';
@@ -433,9 +433,7 @@ void showEntryEditor(
   String? initialAccount,
 }) {
   final minimumAccounts = initialKind == EntryKind.transfer ? 2 : 1;
-  if (entry == null &&
-      snapshot.accounts.where((account) => !account.archived).length <
-          minimumAccounts) {
+  if (entry == null && snapshot.activeAccounts.length < minimumAccounts) {
     showAccountEditor(context, snapshot.currency);
     return;
   }
@@ -613,15 +611,14 @@ class EntryEditor extends ConsumerStatefulWidget {
 class _EntryEditorState extends ConsumerState<EntryEditor> {
   bool monthly = true;
   late EntryKind kind = widget.entry?.kind ?? widget.initialKind;
-  late final active = widget.snapshot.accounts
-      .where(
-        (item) =>
-            !item.archived ||
-            (!widget.duplicate &&
-                (item.id == widget.entry?.accountId ||
-                    item.id == widget.entry?.destinationId)),
-      )
-      .toList();
+  late final active = {
+    for (final item in widget.snapshot.activeAccounts) item.id: item,
+    if (!widget.duplicate)
+      for (final item in widget.snapshot.accounts)
+        if (item.id == widget.entry?.accountId ||
+            item.id == widget.entry?.destinationId)
+          item.id: item,
+  }.values.toList();
   late String? sourceId = _initialSource();
   late String? destinationId = widget.entry?.destinationId;
   late String? category = widget.entry?.category;

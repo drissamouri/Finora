@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'ledger.dart';
+import 'finora_data.dart';
 
 enum Cadence {
   daily('Daily', 1, 0),

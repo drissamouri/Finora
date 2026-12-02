@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart' show MigrationStrategy, Table, TableInfo;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/repository.dart';
 
 class _VersionOneDatabase extends LedgerDatabase {
   _VersionOneDatabase(super.executor);
@@ -41,7 +41,7 @@ void main() {
     'a version-one ledger keeps accounts while installing the new tables',
     () async {
       final directory = await Directory.systemTemp.createTemp(
-        'glassledger-migration-',
+        'finora-migration-',
       );
       addTearDown(() => directory.delete(recursive: true));
       final file = File('${directory.path}/ledger.sqlite');

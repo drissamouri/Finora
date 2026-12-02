@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.8.0
+
+- Goal contributions reduce the combined balance on the dashboard. Goal savings appear in Goals and can be withdrawn to an eligible account.
+- The Left this month card lists all active accounts in their own currencies.
+- Settings credits Driss Amouri and links to his GitHub profile.
+- Added Linux, macOS, and iOS builds from the same source as Windows and Android.
+
 ## 0.7.0
 
 - Added Arabic with right-to-left layouts. Switch between English and Arabic during setup, at the PIN lock screen, or in Settings.

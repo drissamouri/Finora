@@ -1,4 +1,5 @@
-"""Regenerate the Android and Windows icons from the Finora mark."""
+"""Regenerate platform icons from the Finora mark."""
+import json
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -51,6 +52,20 @@ for density, size in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96),
 desktop_sizes = [(size, size) for size in (16, 24, 32, 48, 64, 128, 256)]
 DESKTOP.mkdir(parents=True, exist_ok=True)
 background.save(DESKTOP / 'app_icon.ico', sizes=desktop_sizes)
+
+for platform, source in (('ios', background.convert('RGB')), ('macos', background)):
+    iconset = ROOT / platform / 'Runner' / 'Assets.xcassets' / 'AppIcon.appiconset'
+    if not iconset.is_dir():
+        continue
+    images = json.loads((iconset / 'Contents.json').read_text(encoding='utf-8'))
+    for icon in images['images']:
+        if 'filename' in icon:
+            scale = int(icon.get('scale', '1x').removesuffix('x'))
+            size = int(float(icon['size'].split('x')[0]) * scale)
+            icon_image = source.resize((size, size), Image.Resampling.LANCZOS)
+            icon_image.quantize(
+                colors=256, method=Image.Quantize.FASTOCTREE
+            ).save(iconset / icon['filename'], optimize=True)
 
 drawable = ANDROID / 'drawable'
 drawable.mkdir(parents=True, exist_ok=True)

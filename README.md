@@ -2,12 +2,15 @@
 
 # Finora
 
-Finora is an offline personal finance app for Windows and Android. Track where your money is today, what is due this month, and how much you can save next.
+Finora is an offline personal finance app by Driss Amouri. Track where your money is today, what is due this month, and how much you can save next. [GitHub profile](https://github.com/drissamouri)
 
 ## Install
 
 - **Windows 10 or 11, x64.** Run `Finora-Setup.exe`. The installer includes the app runtime.
 - **Android 7 or later.** Open `Finora.apk` on your phone. To keep existing data, install it over the previous Finora version signed with the same release key.
+- **Linux x64.** Extract `Finora-Linux-x64.tar.gz` and run `./finora` from the extracted directory. The app uses GTK 3, libsecret, and a running desktop keyring.
+- **macOS.** Extract `Finora-macOS.zip` and open `Finora.app`. The hosted build uses local code signing. Public distribution requires Developer ID signing and notarization.
+- **iPhone and iPad.** The iOS device build needs Apple signing and a provisioning profile for installation.
 
 The release bundle includes both installers, release notes, and SHA-256 checksums. [Release status](PROGRESS.md) · [Changelog](CHANGELOG.md)
 
@@ -23,9 +26,9 @@ Captured on Windows and on an Android emulator with sample accounts.
 
 ## What you can do
 
-- **Dashboard.** See combined net worth and estimated month-end balances for each active account.
+- **Dashboard.** See the combined account balance after goal funding and estimated month-end balances for every active account.
 - **Transactions and transfers.** Record one-time or monthly income, expenses, and transfers. The Transfers tab shows monthly schedules and posted transfers by month.
-- **Goals.** Choose a funding account, amount, and first contribution date. Edit goals and follow progress and estimated completion.
+- **Goals.** Choose a funding account, amount, and first contribution date. Track progress and return saved funds to an eligible account.
 - **Subscriptions and analytics.** Track renewals and forecast savings and available cash over the next 1, 3, 6, or 12 calendar months.
 - **Data and appearance.** Change the reporting currency, enter dated exchange rates, switch light or dark mode and accent colors, import or export data, and create encrypted backups.
 

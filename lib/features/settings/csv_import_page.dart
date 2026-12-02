@@ -10,12 +10,12 @@ import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/csv_import.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
 
 Future<void> chooseCsv(BuildContext context, LedgerSnapshot snapshot) async {
-  if (snapshot.accounts.every((account) => account.archived)) {
+  if (snapshot.activeAccounts.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -67,9 +67,7 @@ class _CsvImportEditor extends ConsumerStatefulWidget {
 }
 
 class _CsvImportEditorState extends ConsumerState<_CsvImportEditor> {
-  late final accounts = widget.snapshot.accounts
-      .where((account) => !account.archived)
-      .toList();
+  late final accounts = widget.snapshot.activeAccounts.toList();
   late LedgerAccount account = accounts.first;
   late int? date = guess(['date', 'posting date', 'transaction date']);
   late int? amount = guess(['amount', 'total', 'value']);

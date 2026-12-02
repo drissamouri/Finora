@@ -1,4 +1,4 @@
-package com.glassledger.app
+package com.drissamouri.finora
 
 import android.os.Build
 import android.os.Bundle

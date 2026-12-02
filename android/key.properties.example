@@ -1,6 +1,6 @@
 # Copy to key.properties and replace each value on the build machine.
-storeFile=signing/glassledger-upload.jks
+storeFile=signing/finora-upload.jks
 storePassword=
-keyAlias=glassledger
+keyAlias=finora
 keyPassword=
 

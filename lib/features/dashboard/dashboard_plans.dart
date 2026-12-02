@@ -7,7 +7,7 @@ import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/budgeting.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
 

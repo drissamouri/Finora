@@ -1,6 +1,6 @@
-# GlassLedger architecture and delivery plan
+# Finora architecture and delivery plan
 
-GlassLedger is a local-first Flutter app for Android and Windows. The app uses Riverpod for repository injection and reactive read models, go_router for adaptive navigation, Drift for typed SQLite queries and migrations, and FL Chart for interactive data visualizations.
+Finora is a local-first Flutter app for desktop and mobile. The app uses Riverpod for repository injection and reactive read models, go_router for adaptive navigation, Drift for typed SQLite queries and migrations, and FL Chart for interactive data visualizations.
 
 ## First vertical slice
 

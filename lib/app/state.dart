@@ -16,7 +16,7 @@ final appLockProvider = Provider<AppLockController>((ref) {
 });
 
 final repositoryProvider = FutureProvider<LedgerRepository>((ref) async {
-  final db = await openSecureLedger();
+  final db = await openSecureFinora();
   if (!ref.mounted) {
     await db.close();
     throw StateError('The application closed before the ledger opened.');

@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: glassledger-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platforms }}
+  group: finora-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platforms }}
   cancel-in-progress: false
 
 env:
@@ -201,7 +201,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          if [[ -f "$RUNNER_TEMP/glassledger-emulator.log" ]]; then tail -n 100 "$RUNNER_TEMP/glassledger-emulator.log"; fi
+          if [[ -f "$RUNNER_TEMP/finora-emulator.log" ]]; then tail -n 100 "$RUNNER_TEMP/finora-emulator.log"; fi
           timeout 15 adb logcat -d -s AndroidRuntime:E || true
 
   assemble:

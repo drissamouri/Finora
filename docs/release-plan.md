@@ -1,4 +1,4 @@
-# GlassLedger release plan
+# Finora release plan
 
 1. Preserve the existing app in Git and verify the finance, storage, and UI tests.
 2. Add app locking and dated currency conversion while preserving prior ledgers and backups.

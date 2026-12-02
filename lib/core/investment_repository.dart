@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'database.dart';
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'money.dart';
 import 'repository.dart';
 

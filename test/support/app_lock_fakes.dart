@@ -1,4 +1,4 @@
-import 'package:glassledger/core/app_lock.dart';
+import 'package:finora/core/app_lock.dart';
 
 class MemoryAppLockStorage implements AppLockStorage {
   String? value;

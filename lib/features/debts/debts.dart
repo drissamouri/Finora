@@ -8,7 +8,7 @@ import '../../app/forms.dart';
 import '../../app/glass.dart';
 import '../../app/state.dart';
 import '../../core/debt.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
 import '../accounts/accounts.dart';

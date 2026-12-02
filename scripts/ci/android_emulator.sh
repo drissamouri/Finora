@@ -21,19 +21,19 @@ df -h "$RUNNER_TEMP" "$ANDROID_HOME"
 
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-export ANDROID_AVD_HOME="$RUNNER_TEMP/glassledger-avd"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/finora-avd"
 mkdir -p "$ANDROID_AVD_HOME"
 
 [[ -c /dev/kvm ]] || { echo 'This runner has no KVM support' >&2; exit 1; }
 sudo chmod 0666 /dev/kvm
-echo no | "$avdmanager" create avd --force --name glassledger_ci --package "$image" \
-    --device pixel_6 --path "$ANDROID_AVD_HOME/glassledger_ci.avd"
+echo no | "$avdmanager" create avd --force --name finora_ci --package "$image" \
+    --device pixel_6 --path "$ANDROID_AVD_HOME/finora_ci.avd"
 emulator="$ANDROID_HOME/emulator/emulator"
-log="$RUNNER_TEMP/glassledger-emulator.log"
-"$emulator" -list-avds | grep -Fx glassledger_ci
+log="$RUNNER_TEMP/finora-emulator.log"
+"$emulator" -list-avds | grep -Fx finora_ci
 "$emulator" -accel-check
 timeout 20 adb start-server
-nohup "$emulator" -avd glassledger_ci -port 5554 \
+nohup "$emulator" -avd finora_ci -port 5554 \
     -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
     -no-metrics -partition-size 2048 -memory 1536 \
     -camera-back none -camera-front none > "$log" 2>&1 < /dev/null &

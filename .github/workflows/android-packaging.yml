@@ -101,13 +101,13 @@ jobs:
           adb shell wm density 240
           adb install --no-incremental "$RUNNER_TEMP/finora-emulator.apk"
           adb shell wm dismiss-keyguard
-          adb shell am start -W -n com.glassledger.app/.MainActivity | tee "$RUNNER_TEMP/start.txt"
+          adb shell am start -W -n com.glassledger.app/com.drissamouri.finora.MainActivity | tee "$RUNNER_TEMP/start.txt"
           grep -F 'Status: ok' "$RUNNER_TEMP/start.txt"
           python scripts/ci/android_smoke.py --no-keyboard
       - name: Report emulator diagnostics
         if: failure()
         run: |
-          tail -n 40 "$RUNNER_TEMP/glassledger-emulator.log" || true
+          tail -n 40 "$RUNNER_TEMP/finora-emulator.log" || true
           timeout 15 "$ANDROID_HOME/platform-tools/adb" logcat -d -s AndroidRuntime:E || true
 
   android-visual:
@@ -141,7 +141,7 @@ jobs:
           adb shell svc power stayon true
           adb shell wm dismiss-keyguard
           adb install --no-incremental build/app/outputs/flutter-apk/app-debug.apk
-          adb shell am start -W -n com.glassledger.app/.MainActivity
+          adb shell am start -W -n com.glassledger.app/com.drissamouri.finora.MainActivity
           mkdir -p release/android-visual
           for attempt in {1..8}; do
             sleep 3
@@ -157,8 +157,10 @@ jobs:
           path: release/android-visual/finora-android.png
           if-no-files-found: error
           retention-days: 30
+      - name: Verify Android account totals, encrypted storage, and Settings
+        run: flutter test --no-pub -d emulator-5554 integration_test/secure_data_restart_test.dart
       - name: Report emulator diagnostics
         if: failure()
         run: |
-          tail -n 45 "$RUNNER_TEMP/glassledger-emulator.log" || true
+          tail -n 45 "$RUNNER_TEMP/finora-emulator.log" || true
           timeout 15 "$ANDROID_HOME/platform-tools/adb" logcat -d -s AndroidRuntime:E || true

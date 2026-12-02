@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:drift/drift.dart';
 
 import 'database.dart';
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'money.dart';
 import 'planning.dart';
 import 'repository.dart';
@@ -353,13 +353,53 @@ class RecurringRepository {
     final source = await (_db.select(
       _db.accounts,
     )..where((row) => row.id.equals(id))).getSingleOrNull();
+    final goalReserve =
+        await (_db.select(_db.recurringRules)
+              ..where(
+                (row) => row.destinationId.equals(id) & row.goalId.isNotNull(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     if (source == null ||
         source.archived ||
+        goalReserve != null ||
         !AccountKind.values.byName(source.kind).isCash) {
       throw ArgumentError('Choose an active cash or savings account.');
     }
     return source;
   }
+
+  Future<void> withdrawFromGoal(String goalId, String accountId, int amount) =>
+      _db.transaction(() async {
+        final snapshot = await ledger.read();
+        final goal = snapshot.goals
+            .where((item) => item.id == goalId)
+            .firstOrNull;
+        final reserve = snapshot.accounts
+            .where((account) => account.id == goal?.savingsAccountId)
+            .firstOrNull;
+        final destination = await _goalFundingSource(accountId);
+        if (goal == null || reserve == null || reserve.archived) {
+          throw ArgumentError('This goal is unavailable.');
+        }
+        if (destination.currency != goal.currency) {
+          throw ArgumentError('Choose an account in ${goal.currency}.');
+        }
+        if (amount <= 0 || !validMinor(amount) || amount > goal.allocated) {
+          throw ArgumentError('Enter an amount within the funded balance.');
+        }
+        await ledger.saveEntry(
+          Entry(
+            id: newId.v4(),
+            accountId: reserve.id,
+            destinationId: destination.id,
+            kind: EntryKind.transfer,
+            minor: amount,
+            date: DateTime.now(),
+            title: goal.name,
+          ),
+        );
+      });
 
   void _validateMonthlyContribution(int monthly) {
     if (monthly <= 0 || !validMinor(monthly)) {

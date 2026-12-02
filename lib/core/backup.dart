@@ -9,7 +9,7 @@ import 'package:drift/drift.dart';
 import 'database.dart';
 import 'exchange_rates.dart';
 import 'investment_repository.dart';
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'money.dart';
 import 'planning.dart';
 import 'recurring_repository.dart';

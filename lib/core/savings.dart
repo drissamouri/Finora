@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'planning.dart';
 
 class SavingsPoint {

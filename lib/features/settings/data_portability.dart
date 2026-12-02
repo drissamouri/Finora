@@ -10,7 +10,7 @@ import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../core/backup.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import 'csv_import_page.dart';
 

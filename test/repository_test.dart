@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/repository.dart';
 
 void main() {
   test('reset clears the ledger and allows first-run setup again', () async {
@@ -50,9 +50,7 @@ void main() {
   test(
     'posted balances and goal allocations survive a database reopen',
     () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'glassledger-test-',
-      );
+      final directory = await Directory.systemTemp.createTemp('finora-test-');
       addTearDown(() => directory.delete(recursive: true));
       final file = File('${directory.path}/ledger.sqlite');
       final first = LedgerRepository(LedgerDatabase(NativeDatabase(file)));

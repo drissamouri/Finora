@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/csv_import.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/core/csv_import.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/repository.dart';
 
 void main() {
   test('CSV preview handles quoted descriptions, duplicate rows, and invalid dates', () {

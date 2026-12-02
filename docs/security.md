@@ -1,6 +1,6 @@
 # Security and data handling
 
-GlassLedger opens its local SQLite file in the platform application support directory. It generates a random 256-bit secret and stores it through Flutter Secure Storage. Drift opens SQLite3MultipleCiphers with ChaCha20 and checks for cipher availability before reading. A missing key on an existing ledger stops initialization. Android automatic app backup is disabled because the key is device-bound.
+Finora opens its local SQLite file in the platform application support directory. It generates a random 256-bit secret and stores it through Flutter Secure Storage. Drift opens SQLite3MultipleCiphers with ChaCha20 and checks for cipher availability before reading. A missing key on an existing ledger stops initialization. Android automatic app backup is disabled because the key is device-bound.
 
 The optional app PIN uses a salted Argon2id verifier in OS secure storage. Retry delays persist across launches. When enabled, the app locks on startup, on leaving the foreground, and after the configured inactivity interval. Locking hides the ledger and blocks focus and interaction while preserving open edits for reauthentication. Windows uses a per-user, per-session single-instance lock. Android suppresses task previews. On older Android releases that also blocks screenshots and screen casting. The app PIN controls access to the interface. At-rest encryption uses an independent key.
 

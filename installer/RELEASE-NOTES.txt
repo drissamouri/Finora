@@ -1,3 +1,9 @@
+FINORA 0.8.0
+
+Dashboard excludes goal savings from net worth and shows the month-end balance for every active account. To move money back, open the goal and choose Withdraw from goal.
+
+Settings credits Driss Amouri and links to his GitHub profile. Windows and Android include the same finance features. This release also adds Linux, macOS, and iOS builds.
+
 FINORA 0.7.0
 
 Choose English or Arabic during setup, on the PIN lock screen, or in Settings. Arabic layouts read from right to left. Amounts and PINs accept Arabic-Indic digits.

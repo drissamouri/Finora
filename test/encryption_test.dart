@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/encrypted_storage.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/core/encrypted_storage.dart';
+import 'package:finora/core/repository.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {

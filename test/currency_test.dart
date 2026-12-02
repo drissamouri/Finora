@@ -1,10 +1,10 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/currency_reporting.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/exchange_rates.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/core/currency_reporting.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/exchange_rates.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/repository.dart';
 
 void main() {
   final may = DateTime(2025, 5);

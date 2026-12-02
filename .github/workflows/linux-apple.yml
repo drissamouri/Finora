@@ -1,0 +1,105 @@
+name: Finora Linux and Apple builds
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/**'
+      - 'macos/**'
+      - 'ios/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'integration_test/**'
+      - 'pubspec.*'
+      - 'scripts/ci/install_flutter.py'
+      - '.github/workflows/linux-apple.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  linux:
+    name: Linux x64 bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flutter and Linux build tools
+        run: |
+          python scripts/ci/install_flutter.py
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev gnome-keyring dbus-x11 xvfb
+      - name: Build the release bundle
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build linux --release --no-pub
+          test -x build/linux/x64/release/bundle/finora
+          mkdir -p release/linux
+          tar -czf release/linux/Finora-Linux-x64.tar.gz -C build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Finora-Linux-x64
+          path: release/linux/Finora-Linux-x64.tar.gz
+          if-no-files-found: error
+      - name: Verify encrypted storage and the dashboard
+        run: |
+          dbus-run-session -- xvfb-run -a bash -ec '
+            printf "%s" finora-ci | gnome-keyring-daemon --unlock --components=secrets
+            flutter test --no-pub -d linux integration_test/secure_data_restart_test.dart
+          '
+
+  macos:
+    name: macOS application
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: python3 scripts/ci/install_flutter.py
+      - name: Build and archive Finora.app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build macos --release --no-pub
+          app=build/macos/Build/Products/Release/Finora.app
+          test -x "$app/Contents/MacOS/Finora"
+          mkdir -p release/macos
+          ditto -c -k --keepParent "$app" release/macos/Finora-macOS.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Finora-macOS
+          path: release/macos/Finora-macOS.zip
+          if-no-files-found: error
+      - name: Verify encrypted storage and the dashboard
+        run: flutter test --no-pub -d macos integration_test/secure_data_restart_test.dart
+
+  ios:
+    name: iOS device build for signing
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: python3 scripts/ci/install_flutter.py
+      - name: Compile the iPhone and iPad app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign --no-pub
+          test -d build/ios/iphoneos/Runner.app
+          mkdir -p release/ios
+          ditto -c -k --keepParent build/ios/iphoneos/Runner.app release/ios/Finora-iOS-unsigned.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Finora-iOS-unsigned
+          path: release/ios/Finora-iOS-unsigned.zip
+          if-no-files-found: error

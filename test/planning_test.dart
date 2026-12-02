@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/planning.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/planning.dart';
 
 void main() {
   test('monthly schedule preserves its 31st anchor across leap February', () {

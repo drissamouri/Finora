@@ -15,15 +15,15 @@ fi
 : "${ANDROID_KEY_PASSWORD:?Configure the Android key password}"
 : "${ANDROID_SIGNER_SHA256:?Configure the pinned Android signing certificate SHA-256}"
 
-signing_dir="$(mktemp -d "$RUNNER_TEMP/glassledger-signing.XXXXXX")"
+signing_dir="$(mktemp -d "$RUNNER_TEMP/finora-signing.XXXXXX")"
 trap 'rm -f -- "$signing_dir/release.p12" android/key.properties; rmdir -- "$signing_dir"' EXIT
-export GLASSLEDGER_SIGNING_DIR="$signing_dir"
+export FINORA_SIGNING_DIR="$signing_dir"
 python - <<'PY'
 import base64
 import os
 from pathlib import Path
 
-directory = Path(os.environ["GLASSLEDGER_SIGNING_DIR"])
+directory = Path(os.environ["FINORA_SIGNING_DIR"])
 archive = directory / "release.p12"
 archive.write_bytes(base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True))
 

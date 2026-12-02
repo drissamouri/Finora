@@ -1,4 +1,4 @@
-import 'ledger.dart' show dateKey, dayOnly;
+import 'finora_data.dart' show dateKey, dayOnly;
 import 'money.dart';
 
 /// A user-entered number of quote currency units per base currency unit.

@@ -47,7 +47,7 @@ foreach ($file in Get-ChildItem -LiteralPath $bundle -Recurse -File) {
     }
 }
 
-$ledger = Join-Path $env:APPDATA 'Finora\Finora\finora\ledger.sqlite'
+$ledger = Join-Path $env:APPDATA 'Finora\Finora\finora\finora.sqlite'
 $support = Split-Path -Parent (Split-Path -Parent $ledger)
 $legacy = Join-Path $env:APPDATA 'GlassLedger\GlassLedger'
 $storageName = 'flutter_secure_storage.dat'

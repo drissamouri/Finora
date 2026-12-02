@@ -1,5 +1,5 @@
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/repository.dart';
 
 Future<void> seedDashboard(LedgerRepository repository, String theme) async {
   await repository.initialize(

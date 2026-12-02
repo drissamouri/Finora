@@ -1,7 +1,7 @@
-name: glassledger
-description: An offline personal finance app for Android and Windows.
+name: finora
+description: An offline personal finance app for desktop and mobile.
 publish_to: none
-version: 0.7.0+7
+version: 0.8.0+8
 
 environment:
   sdk: ^3.14.0
@@ -23,6 +23,7 @@ dependencies:
   path: ^1.9.1
   path_provider: ^2.1.5
   sqlite3: ^3.0.0
+  url_launcher: ^6.3.3
   uuid: ^4.5.1
 
 dev_dependencies:

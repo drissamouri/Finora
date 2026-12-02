@@ -1,11 +1,11 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/app/app.dart';
-import 'package:glassledger/app/glass.dart';
-import 'package:glassledger/app/state.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/app/app.dart';
+import 'package:finora/app/glass.dart';
+import 'package:finora/app/state.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/app_lock_fakes.dart';
@@ -29,7 +29,7 @@ void main() {
           appLockStorageProvider.overrideWithValue(MemoryAppLockStorage()),
           repositoryProvider.overrideWith((_) async => repository),
         ],
-        child: const GlassLedgerApp(),
+        child: const FinoraApp(),
       ),
     );
     await tester.pumpAndSettle();

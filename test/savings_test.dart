@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/planning.dart';
-import 'package:glassledger/core/savings.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/planning.dart';
+import 'package:finora/core/savings.dart';
 
 void main() {
   test('monthly contributions start one period after the simulation date', () {

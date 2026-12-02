@@ -1,5 +1,5 @@
 import 'exchange_rates.dart';
-import 'ledger.dart';
+import 'finora_data.dart';
 
 class CurrencyReport {
   const CurrencyReport({
@@ -48,9 +48,10 @@ CurrencyReport calculateCurrencyReport(
   required ExchangeRates rates,
   required DateTime start,
   required DateTime through,
+  Iterable<LedgerAccount>? balanceAccounts,
 }) {
   final (balances, balanceIssue) = currencyBalances(
-    accounts,
+    balanceAccounts ?? accounts,
     entries,
     currency: currency,
     rates: rates,

@@ -11,7 +11,7 @@ import '../../app/localization.dart';
 import '../../app/state.dart';
 import '../../app/windows_caption.dart';
 import '../../core/currency_reporting.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/repository.dart';
 import '../../core/savings_projection.dart';
@@ -55,9 +55,7 @@ class DashboardPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final balance = _BalanceCard(snapshot: snapshot, report: report);
     final outlook = _MonthOutlook(
-      accounts: snapshot.standaloneAccounts
-          .where((account) => !account.archived)
-          .toList(),
+      accounts: snapshot.activeAccounts.toList(),
       remaining: remaining,
       loading: scheduleState.isLoading,
     );
@@ -288,8 +286,8 @@ class _BalanceCard extends StatelessWidget {
                     ),
                     Text(
                       context.tr(
-                        'All account balances combined',
-                        'إجمالي أرصدة جميع الحسابات',
+                        'Account balances excluding goal savings',
+                        'أرصدة الحسابات باستثناء مدخرات الأهداف',
                       ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: secondary,
@@ -412,33 +410,6 @@ class _MonthOutlook extends StatelessWidget {
     );
   }
 
-  void _showBalances(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(
-        dialog.tr(
-          'Projected month-end balances',
-          'الأرصدة المتوقعة بنهاية الشهر',
-        ),
-      ),
-      content: SizedBox(
-        width: 400,
-        child: ListView.separated(
-          shrinkWrap: true,
-          itemCount: accounts.length,
-          separatorBuilder: (_, _) => const Divider(height: 12),
-          itemBuilder: (context, index) => _row(context, accounts[index]),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: Text(dialog.tr('Done', 'تم')),
-        ),
-      ],
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -497,14 +468,18 @@ class _MonthOutlook extends StatelessWidget {
           ),
           if (remaining != null && accounts.isNotEmpty) ...[
             const SizedBox(height: 5),
-            for (final account in accounts.take(3)) _row(context, account),
-            if (accounts.length > 3)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: () => _showBalances(context),
-                  child: Text(
-                    context.tr('View all accounts', 'عرض جميع الحسابات'),
+            if (accounts.length <= 5)
+              for (final account in accounts) _row(context, account)
+            else
+              SizedBox(
+                height: 135,
+                child: Scrollbar(
+                  child: ListView.builder(
+                    primary: false,
+                    padding: EdgeInsets.zero,
+                    itemCount: accounts.length,
+                    itemBuilder: (context, index) =>
+                        _row(context, accounts[index]),
                   ),
                 ),
               ),

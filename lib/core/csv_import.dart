@@ -1,7 +1,7 @@
 import 'package:csv/csv.dart';
 import 'package:intl/intl.dart';
 
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'money.dart';
 import 'repository.dart';
 

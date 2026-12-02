@@ -81,7 +81,8 @@ bool MigrateWindowsStorage() {
     if (error) return false;
   } else if (has_legacy && has_current) {
     const bool current_has_ledger =
-        std::filesystem::exists(current / L"finora" / L"ledger.sqlite", error);
+        std::filesystem::exists(current / L"finora" / L"finora.sqlite", error) ||
+        (!error && std::filesystem::exists(current / L"finora" / L"ledger.sqlite", error));
     if (error || !current_has_ledger) return false;
   }
   const auto legacy_ledger = current / L"glassledger";

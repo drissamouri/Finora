@@ -6,7 +6,7 @@ import time
 from xml.etree import ElementTree
 
 PACKAGE = "com.glassledger.app"
-ACTIVITY = f"{PACKAGE}/.MainActivity"
+ACTIVITY = f"{PACKAGE}/com.drissamouri.finora.MainActivity"
 
 
 def adb(*arguments):
@@ -14,7 +14,7 @@ def adb(*arguments):
 
 
 def screen():
-    path = "/sdcard/glassledger-smoke.xml"
+    path = "/sdcard/finora-smoke.xml"
     result = adb("shell", "uiautomator", "dump", path)
     if path not in result:
         return []

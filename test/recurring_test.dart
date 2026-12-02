@@ -1,11 +1,11 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/planning.dart';
-import 'package:glassledger/core/recurring_repository.dart';
-import 'package:glassledger/core/repository.dart';
-import 'package:glassledger/core/savings_projection.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/planning.dart';
+import 'package:finora/core/recurring_repository.dart';
+import 'package:finora/core/repository.dart';
+import 'package:finora/core/savings_projection.dart';
 
 void main() {
   test('month-end balances project each account in its own currency', () {

@@ -1,13 +1,14 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/app/state.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/recurring_repository.dart';
-import 'package:glassledger/core/repository.dart';
-import 'package:glassledger/features/accounts/accounts.dart';
-import 'package:glassledger/features/goals/goals.dart';
+import 'package:finora/app/state.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/recurring_repository.dart';
+import 'package:finora/core/repository.dart';
+import 'package:finora/features/accounts/accounts.dart';
+import 'package:finora/features/dashboard/dashboard.dart';
+import 'package:finora/features/goals/goals.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,6 +39,30 @@ void main() {
   });
 
   tearDown(() => ledger.db.close());
+
+  test(
+    'funding a goal reduces the account total without counting as spending',
+    () async {
+      await ledger.addAccount('Bank savings', 'MAD', AccountKind.savings, 1000);
+      final snapshot = await ledger.read();
+      final report = snapshot.currencyReport(today);
+      expect(report.balances!.netWorth, 96000);
+      expect(report.activity!.expenses, 0);
+      expect(snapshot.goals.single.allocated, 5000);
+      expect(
+        snapshot.standaloneAccounts.map((account) => account.name),
+        unorderedEquals(['Checking', 'Bank savings']),
+      );
+      await recurring.withdrawFromGoal(
+        snapshot.goals.single.id,
+        checkingId,
+        2000,
+      );
+      final updated = await ledger.read();
+      expect(updated.currencyReport(today).balances!.netWorth, 98000);
+      expect(updated.goals.single.allocated, 3000);
+    },
+  );
 
   Future<void> recordOlderIncome(DateTime start) => ledger.saveEntry(
     Entry(
@@ -157,6 +182,34 @@ void main() {
     });
   });
 
+  testWidgets(
+    'month-end card includes each active account and excludes goal reserves',
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.windows,
+    }),
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final names = ['Travel cash', 'Household', 'Bank savings', 'Emergency'];
+      await tester.runAsync(() async {
+        for (final name in names) {
+          await ledger.addAccount(name, 'MAD', AccountKind.savings, 1000);
+        }
+      });
+      await withPage(tester, const DashboardPage(), () async {
+        expect(find.text('Left this month'), findsOneWidget);
+        for (final name in ['Checking', ...names]) {
+          expect(find.text(name), findsOneWidget);
+        }
+        expect(find.text('Road trip'), findsNothing);
+        expect(find.text('990.00 MAD'), findsOneWidget);
+      });
+    },
+  );
+
   testWidgets('Goals shows the posted savings and estimated completion', (
     tester,
   ) async {
@@ -250,7 +303,7 @@ void main() {
         expect(funding.accountId, checkingId);
         expect(funding.schedule.start, earlier);
       });
-      expect(find.text('Manage savings account'), findsOneWidget);
+      expect(find.text('Withdraw from goal'), findsOneWidget);
     });
   });
 }

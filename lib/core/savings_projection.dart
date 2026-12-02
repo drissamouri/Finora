@@ -1,5 +1,5 @@
 import 'currency_reporting.dart';
-import 'ledger.dart';
+import 'finora_data.dart';
 import 'money.dart';
 import 'recurring_repository.dart';
 import 'repository.dart';

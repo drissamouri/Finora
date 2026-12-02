@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/ledger.dart';
-import 'package:glassledger/core/money.dart';
+import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/money.dart';
 
 void main() {
   final date = DateTime(2026, 11, 15);

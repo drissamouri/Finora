@@ -12,7 +12,7 @@ val releaseSigning = Properties().apply {
 }
 
 android {
-    namespace = "com.glassledger.app"
+    namespace = "com.drissamouri.finora"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -22,7 +22,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Keep the application ID so upgrades retain existing installations and their data.
         applicationId = "com.glassledger.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

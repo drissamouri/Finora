@@ -6,10 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/app/app.dart';
-import 'package:glassledger/app/state.dart';
-import 'package:glassledger/core/database.dart';
-import 'package:glassledger/core/repository.dart';
+import 'package:finora/app/app.dart';
+import 'package:finora/app/state.dart';
+import 'package:finora/core/database.dart';
+import 'package:finora/core/repository.dart';
 
 import 'app_lock_fakes.dart';
 import 'dashboard_fixture.dart';
@@ -34,7 +34,7 @@ Future<void> renderDashboard(
           appLockStorageProvider.overrideWithValue(MemoryAppLockStorage()),
           repositoryProvider.overrideWith((ref) async => repository),
         ],
-        child: const GlassLedgerApp(),
+        child: const FinoraApp(),
       ),
     ),
   );

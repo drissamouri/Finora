@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform_storage.dart';
 import 'forms.dart';
 import 'localization.dart';
 
 const _languageKey = 'finora.language.v1';
 
-final languageStorageProvider = Provider((ref) => const FlutterSecureStorage());
+final languageStorageProvider = Provider((ref) => finoraStorage);
 
 final languageProvider = AsyncNotifierProvider<FinoraLanguage, Locale>(
   FinoraLanguage.new,

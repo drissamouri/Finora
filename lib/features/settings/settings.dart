@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/forms.dart';
 import '../../app/glass.dart';
@@ -335,6 +336,36 @@ class SettingsPage extends ConsumerWidget {
                 'يخزن Finora بياناتك على هذا الجهاز.',
               ),
             ),
+          ),
+        ),
+        GlassPanel(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.code_rounded),
+            title: Text(context.tr('Made by Driss Amouri', 'صنعه إدريس عموري')),
+            subtitle: const Text('github.com/drissamouri'),
+            trailing: const Icon(Icons.open_in_new_rounded),
+            onTap: () async {
+              final profile = Uri.https('github.com', '/drissamouri');
+              if (await launchUrl(
+                profile,
+                mode: LaunchMode.externalApplication,
+              )) {
+                return;
+              }
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      context.tr(
+                        'Could not open the GitHub profile.',
+                        'تعذّر فتح الملف الشخصي على GitHub.',
+                      ),
+                    ),
+                  ),
+                );
+              }
+            },
           ),
         ),
       ],

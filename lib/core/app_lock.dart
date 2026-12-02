@@ -6,11 +6,12 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-import 'secure_database.dart' show ledgerStorageDirectory;
+import 'platform_storage.dart';
+import 'secure_database.dart'
+    show finoraStorageDirectory, usesLegacyStorageIdentity;
 
 const _disabledRecord = '{"version":1,"enabled":false}';
 const _defaultTimeout = 5;
@@ -27,19 +28,20 @@ abstract interface class AppLockStorage {
 class SecureAppLockStorage implements AppLockStorage {
   const SecureAppLockStorage();
 
-  static const _key = 'glassledger.appLock.v1';
-  static const _storage = FlutterSecureStorage();
+  static String get _key => usesLegacyStorageIdentity
+      ? 'glassledger.appLock.v1'
+      : 'finora.appLock.v1';
 
   Future<File> _marker() async {
     final directory = await getApplicationSupportDirectory();
     return File(
-      path.join(directory.path, ledgerStorageDirectory, 'app-pin.enrolled'),
+      path.join(directory.path, finoraStorageDirectory, 'app-pin.enrolled'),
     );
   }
 
   @override
   Future<String?> read() async {
-    final value = await _storage.read(key: _key);
+    final value = await finoraStorage.read(key: _key);
     final marker = await _marker();
     // The marker contains no credentials. It distinguishes lost secure settings
     // from an installation that has never enabled a PIN.
@@ -53,7 +55,7 @@ class SecureAppLockStorage implements AppLockStorage {
   @override
   Future<void> write(String value) async {
     final marker = await _marker();
-    await _storage.write(key: _key, value: value);
+    await finoraStorage.write(key: _key, value: value);
     if (value != _disabledRecord) {
       await marker.create(recursive: true);
     }

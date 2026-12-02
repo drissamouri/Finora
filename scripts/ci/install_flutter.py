@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -11,12 +12,14 @@ VERSION = "3.50.1"
 
 
 def main():
-    platform = "windows" if sys.platform == "win32" else "linux"
-    suffix = ".zip" if platform == "windows" else ".tar.xz"
-    name = f"flutter_{platform}_{VERSION}-stable{suffix}"
+    target = {"win32": "windows", "darwin": "macos", "linux": "linux"}[sys.platform]
+    arch = "arm64" if platform.machine().lower() in {"arm64", "aarch64"} else "x64"
+    suffix = ".zip" if target in {"windows", "macos"} else ".tar.xz"
+    arch_suffix = "_arm64" if arch == "arm64" else ""
+    name = f"flutter_{target}{arch_suffix}_{VERSION}-stable{suffix}"
     root = Path(os.environ["RUNNER_TEMP"])
     archive = root / name
-    manifest_url = f"https://storage.googleapis.com/flutter_infra_release/releases/releases_{platform}.json"
+    manifest_url = f"https://storage.googleapis.com/flutter_infra_release/releases/releases_{target}.json"
     with urlopen(manifest_url, timeout=60) as response:
         manifest = json.load(response)
     release = next(
@@ -38,7 +41,7 @@ def main():
     sdk_bin = (root / "flutter" / "bin").resolve(strict=True)
     with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as github_path:
         github_path.write(f"{sdk_bin}\n")
-    print(f"Verified Flutter {VERSION} SDK ({platform}, x64).")
+    print(f"Verified Flutter {VERSION} SDK ({target}, {arch}).")
 
 
 if __name__ == "__main__":

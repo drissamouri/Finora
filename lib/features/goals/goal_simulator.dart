@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 import '../../app/forms.dart';
 import '../../app/glass.dart';
 import '../../app/localization.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/planning.dart';
 import '../../core/savings.dart';

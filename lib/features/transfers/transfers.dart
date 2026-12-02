@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/planning.dart';
 import '../../core/recurring_repository.dart';
@@ -52,7 +52,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
             .toList();
         return PageBody(
           children: [
-            if (snapshot.accounts.where((item) => !item.archived).length < 2)
+            if (snapshot.activeAccounts.length < 2)
               GlassPanel(
                 child: Text(
                   context.tr(

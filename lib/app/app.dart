@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_lock.dart';
-import '../core/ledger.dart';
+import '../core/finora_data.dart';
 import '../core/repository.dart';
 import '../features/accounts/accounts.dart';
 import '../features/budgets/budgets.dart';
@@ -25,14 +25,14 @@ import 'localization.dart';
 import 'state.dart';
 import 'windows_caption.dart';
 
-class GlassLedgerApp extends ConsumerStatefulWidget {
-  const GlassLedgerApp({super.key});
+class FinoraApp extends ConsumerStatefulWidget {
+  const FinoraApp({super.key});
 
   @override
-  ConsumerState<GlassLedgerApp> createState() => _GlassLedgerAppState();
+  ConsumerState<FinoraApp> createState() => _FinoraAppState();
 }
 
-class _GlassLedgerAppState extends ConsumerState<GlassLedgerApp>
+class _FinoraAppState extends ConsumerState<FinoraApp>
     with WidgetsBindingObserver {
   late final AppLockController _lock;
   bool _ledgerStarted = false;
@@ -847,7 +847,7 @@ void showLedgerSearch(BuildContext origin, LedgerSnapshot snapshot) {
                     .take(8);
           final Iterable<LedgerAccount> accounts = query.isEmpty
               ? const []
-              : snapshot.accounts
+              : snapshot.standaloneAccounts
                     .where((item) => item.name.toLowerCase().contains(query))
                     .take(6);
           final Iterable<LedgerGoal> goals = query.isEmpty

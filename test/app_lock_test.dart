@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/app_lock.dart';
+import 'package:finora/core/app_lock.dart';
 
 import 'support/app_lock_fakes.dart';
 

@@ -8,7 +8,7 @@ import '../../app/forms.dart';
 import '../../app/glass.dart';
 import '../../app/localization.dart';
 import '../../app/state.dart';
-import '../../core/ledger.dart';
+import '../../core/finora_data.dart';
 import '../../core/money.dart';
 import '../../core/planning.dart';
 import '../../core/recurring_repository.dart';
@@ -25,7 +25,7 @@ class SubscriptionsPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     void edit([ScheduledRule? rule]) {
-      if (snapshot.accounts.every((item) => item.archived)) {
+      if (snapshot.activeAccounts.isEmpty) {
         showAccountEditor(context, snapshot.currency);
       } else {
         showEditor<bool>(
@@ -276,9 +276,14 @@ class RuleEditor extends ConsumerStatefulWidget {
 }
 
 class _RuleEditorState extends ConsumerState<RuleEditor> {
-  late final accounts = widget.snapshot.accounts
-      .where((item) => !item.archived)
-      .toList();
+  late final accounts = {
+    for (final item in widget.snapshot.activeAccounts) item.id: item,
+    for (final item in widget.snapshot.accounts)
+      if (!item.archived &&
+          (item.id == widget.rule?.accountId ||
+              item.id == widget.rule?.destinationId))
+        item.id: item,
+  }.values.toList();
   late String account =
       accounts.any((item) => item.id == widget.rule?.accountId)
       ? widget.rule!.accountId

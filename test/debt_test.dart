@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glassledger/core/debt.dart';
+import 'package:finora/core/debt.dart';
 
 void main() {
   test(
