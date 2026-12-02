@@ -129,7 +129,8 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           flutter build apk --debug --no-pub --target-platform android-x64 --target integration_test/dashboard_preview.dart
-      - name: Boot the emulator
+      - id: visual_emulator
+        name: Boot the emulator
         run: bash scripts/ci/android_emulator.sh
       - name: Capture the dashboard with sample data
         run: |
@@ -145,10 +146,12 @@ jobs:
           mkdir -p release/android-visual
           for attempt in {1..8}; do
             sleep 3
-            timeout 15 adb exec-out screencap -p > "$RUNNER_TEMP/finora-screen.png" || continue
-            cp "$RUNNER_TEMP/finora-screen.png" release/android-visual/finora-android.png
             if timeout 8 adb shell uiautomator dump /sdcard/finora-dashboard.xml &&
-                adb shell cat /sdcard/finora-dashboard.xml | grep -q 'Spending by category'; then break; fi
+                timeout 8 adb shell cat /sdcard/finora-dashboard.xml | grep -q 'Spending by category' &&
+                timeout 15 adb exec-out screencap -p > "$RUNNER_TEMP/finora-screen.png"; then
+              cp "$RUNNER_TEMP/finora-screen.png" release/android-visual/finora-android.png
+              break
+            fi
           done
           python -c 'from pathlib import Path; p = Path("release/android-visual/finora-android.png"); assert p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -158,6 +161,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Verify Android account totals, encrypted storage, and Settings
+        if: ${{ !cancelled() && steps.visual_emulator.outcome == 'success' }}
         run: flutter test --no-pub -d emulator-5554 integration_test/secure_data_restart_test.dart
       - name: Report emulator diagnostics
         if: failure()

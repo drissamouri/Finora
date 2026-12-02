@@ -47,7 +47,12 @@ while ((SECONDS < deadline)); do
         exit 1
     fi
     if [[ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
-        timeout 20 adb -s emulator-5554 shell input keyevent 82
+        timeout 20 adb -s emulator-5554 shell locksettings set-disabled true
+        timeout 20 adb -s emulator-5554 shell svc power stayon true
+        timeout 20 adb -s emulator-5554 shell settings put system screen_off_timeout 2147483647
+        timeout 20 adb -s emulator-5554 shell input keyevent KEYCODE_WAKEUP
+        timeout 20 adb -s emulator-5554 shell wm dismiss-keyguard
+        timeout 20 adb -s emulator-5554 shell input keyevent KEYCODE_MENU
         timeout 20 adb -s emulator-5554 shell settings put global window_animation_scale 0
         timeout 20 adb -s emulator-5554 shell settings put global transition_animation_scale 0
         timeout 20 adb -s emulator-5554 shell settings put global animator_duration_scale 0
