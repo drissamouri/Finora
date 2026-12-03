@@ -119,8 +119,12 @@ void main() {
       find.descendant(of: outlook, matching: find.text('Emergency fund')),
       findsNothing,
     );
-    if (find.text('More').evaluate().isNotEmpty) {
-      await tester.tap(find.text('More'));
+    final moreButton = find.byTooltip('More');
+    final more = moreButton.evaluate().isNotEmpty
+        ? moreButton
+        : find.text('More');
+    if (more.evaluate().isNotEmpty) {
+      await tester.tap(more);
       await tester.pumpAndSettle();
     }
     final settings = find.text('Settings');

@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -363,17 +366,12 @@ class LedgerShell extends ConsumerWidget {
       orElse: () => Destination.dashboard,
     );
     final active = current.isPlanningTool ? Destination.analytics : current;
-    final isTransfersPage = current == Destination.transfers;
+    final canAdd = current == Destination.dashboard;
     void navigate(Destination destination) => context.go(destination.path);
     void add() {
       final snapshot = ref.read(ledgerProvider).value;
       if (snapshot != null) {
-        showEntryEditor(
-          context,
-          ref,
-          snapshot,
-          initialKind: isTransfersPage ? EntryKind.transfer : EntryKind.expense,
-        );
+        showEntryEditor(context, ref, snapshot);
       }
     }
 
@@ -385,22 +383,28 @@ class LedgerShell extends ConsumerWidget {
     final layout = SafeArea(
       child: LayoutBuilder(
         builder: (context, bounds) {
-          final wide = bounds.maxWidth >= (usesWindowsCaption ? 775 : 910);
+          final wide =
+              !_androidNavigation(context) &&
+              bounds.maxWidth >= (usesWindowsCaption ? 775 : 910);
+          final androidDock = !wide && _androidNavigation(context);
           final toolbar = _LedgerToolbar(
             title: current.localizedLabel(context),
             desktop: wide,
             search: search,
-            add: add,
-            addLabel: isTransfersPage
-                ? context.tr('Add transfer', 'إضافة تحويل')
-                : context.tr('Add transaction', 'إضافة معاملة'),
+            add: canAdd && !androidDock ? add : null,
+            more: androidDock ? () => navigate(Destination.more) : null,
           );
           if (!wide) {
             return Column(
               children: [
                 toolbar,
                 Expanded(child: child),
-                _MobileDock(current: active, navigate: navigate),
+                _MobileDock(
+                  current: active,
+                  navigate: navigate,
+                  android: androidDock,
+                  add: canAdd ? add : null,
+                ),
               ],
             );
           }
@@ -435,7 +439,8 @@ class LedgerShell extends ConsumerWidget {
 
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyN, control: true): add,
+        if (canAdd)
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true): add,
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): search,
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): search,
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
@@ -463,12 +468,13 @@ class _LedgerToolbar extends StatelessWidget {
     required this.title,
     required this.desktop,
     required this.search,
-    required this.add,
-    required this.addLabel,
+    this.add,
+    this.more,
   });
-  final String title, addLabel;
+  final String title;
   final bool desktop;
-  final VoidCallback search, add;
+  final VoidCallback search;
+  final VoidCallback? add, more;
 
   @override
   Widget build(BuildContext context) {
@@ -482,6 +488,7 @@ class _LedgerToolbar extends StatelessWidget {
           ? theme.textTheme.headlineLarge
           : theme.textTheme.headlineSmall,
     );
+    final addLabel = context.tr('Add transaction', 'إضافة معاملة');
     final tools = [
       if (!desktop && !usesWindowsCaption)
         _GlassAction(
@@ -489,14 +496,15 @@ class _LedgerToolbar extends StatelessWidget {
           icon: Icons.search_rounded,
           onPressed: search,
         ),
-      if (!desktop && !usesWindowsCaption) const SizedBox(width: 7),
-      if (desktop)
+      if (!desktop && !usesWindowsCaption && add != null)
+        const SizedBox(width: 7),
+      if (desktop && add != null)
         FilledButton.icon(
           onPressed: add,
           icon: const Icon(Icons.add_rounded, size: 19),
           label: Text(addLabel),
         )
-      else
+      else if (add != null)
         IconButton.filled(
           tooltip: addLabel,
           onPressed: add,
@@ -507,8 +515,16 @@ class _LedgerToolbar extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.fromLTRB(18, 12, 14, 9),
         child: Row(
+          textDirection: more == null ? null : TextDirection.ltr,
           children: [
-            if (!usesWindowsCaption) ...[
+            if (more != null) ...[
+              _GlassAction(
+                tooltip: context.tr('More', 'المزيد'),
+                icon: Icons.grid_view_rounded,
+                onPressed: more!,
+              ),
+              const SizedBox(width: 11),
+            ] else if (!usesWindowsCaption) ...[
               const BrandMark(size: 34),
               const SizedBox(width: 11),
             ],
@@ -757,10 +773,29 @@ class _LedgerSidebar extends StatelessWidget {
   }
 }
 
+bool _androidNavigation(BuildContext context) =>
+    defaultTargetPlatform == TargetPlatform.android &&
+    (Platform.isAndroid || MediaQuery.sizeOf(context).width < 910);
+
+const _androidTabs = [
+  Destination.dashboard,
+  Destination.subscriptions,
+  Destination.transfers,
+  Destination.goals,
+];
+
 class _MobileDock extends StatelessWidget {
-  const _MobileDock({required this.current, required this.navigate});
+  const _MobileDock({
+    required this.current,
+    required this.navigate,
+    required this.android,
+    this.add,
+  });
+
   final Destination current;
   final ValueChanged<Destination> navigate;
+  final bool android;
+  final VoidCallback? add;
   static const items = [
     Destination.dashboard,
     Destination.transactions,
@@ -769,31 +804,103 @@ class _MobileDock extends StatelessWidget {
     Destination.more,
   ];
 
+  String label(BuildContext context, Destination item) => switch (item) {
+    Destination.dashboard => context.tr('Home', 'الرئيسية'),
+    Destination.transactions => context.tr('Activity', 'النشاط'),
+    _ => item.localizedLabel(context),
+  };
+
   @override
   Widget build(BuildContext context) {
     final index = items.indexOf(current);
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 9),
       child: GlassPanel(
         blur: true,
         emphasis: true,
         padding: EdgeInsets.zero,
-        child: NavigationBar(
-          height: 63,
-          selectedIndex: index < 0 ? items.length - 1 : index,
-          onDestinationSelected: (index) => navigate(items[index]),
-          destinations: [
-            for (final item in items)
-              NavigationDestination(
-                icon: Icon(item.icon),
-                label: switch (item) {
-                  Destination.dashboard => context.tr('Home', 'الرئيسية'),
-                  Destination.transactions => context.tr('Activity', 'النشاط'),
-                  _ => item.localizedLabel(context),
-                },
+        child: android
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: Row(
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    if (add != null)
+                      IconButton.filled(
+                        tooltip: context.tr('Add transaction', 'إضافة معاملة'),
+                        onPressed: add,
+                        icon: const Icon(Icons.add_rounded),
+                      ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (final tab in _androidTabs)
+                            Expanded(
+                              child: Semantics(
+                                selected: tab == current,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    minimumSize: const Size(0, 62),
+                                    foregroundColor: tab == current
+                                        ? scheme.primary
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                  onPressed: () => navigate(tab),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      DecoratedBox(
+                                        decoration: ShapeDecoration(
+                                          shape: const StadiumBorder(),
+                                          color: tab == current
+                                              ? scheme.primary.withValues(
+                                                  alpha: .16,
+                                                )
+                                              : Colors.transparent,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 4,
+                                          ),
+                                          child: Icon(tab.icon, size: 22),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          label(context, tab),
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : NavigationBar(
+                height: 63,
+                selectedIndex: index < 0 ? items.length - 1 : index,
+                onDestinationSelected: (index) => navigate(items[index]),
+                destinations: [
+                  for (final item in items)
+                    NavigationDestination(
+                      icon: Icon(item.icon),
+                      label: label(context, item),
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     );
   }
@@ -806,7 +913,11 @@ class MorePage extends StatelessWidget {
     children: [
       for (final item in Destination.values.where(
         (item) =>
-            !item.isPrimary && !item.isPlanningTool && item != Destination.more,
+            !item.isPlanningTool &&
+            item != Destination.more &&
+            (_androidNavigation(context)
+                ? !_androidTabs.contains(item)
+                : !item.isPrimary),
       ))
         GlassPanel(
           padding: const EdgeInsets.all(4),

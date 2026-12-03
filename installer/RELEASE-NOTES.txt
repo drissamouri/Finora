@@ -1,3 +1,9 @@
+FINORA 0.9.0
+
+The dashboard fills the available window space and shows potential savings over 3, 6, and 12 months after scheduled spending and goal funding. The restored Windows window has rounded corners.
+
+Add transaction is on Dashboard. On Android it sits at the bottom left, More is at the top left, and Subscriptions is in the bottom bar. Settings includes a PayPal support link.
+
 FINORA 0.8.0
 
 Dashboard excludes goal savings from net worth and shows the month-end balance for every active account. To move money back, open the goal and choose Withdraw from goal.

@@ -1,4 +1,6 @@
 import 'package:finora/core/finora_data.dart';
+import 'package:finora/core/planning.dart';
+import 'package:finora/core/recurring_repository.dart';
 import 'package:finora/core/repository.dart';
 
 Future<void> seedDashboard(LedgerRepository repository, String theme) async {
@@ -12,6 +14,23 @@ Future<void> seedDashboard(LedgerRepository repository, String theme) async {
   await repository.addAccount('Savings', 'MAD', AccountKind.savings, 840000);
   await repository.addAccount('Cash', 'MAD', AccountKind.cash, 106000);
   final today = DateTime.now();
+  final schedules = RecurringRepository(repository);
+  final nextMonth = DateTime(today.year, today.month + 1);
+  for (final (id, title, kind, amount) in [
+    ('salary', 'Salary', EntryKind.income, 1260000),
+    ('expenses', 'Monthly expenses', EntryKind.expense, 714000),
+  ]) {
+    await schedules.save(
+      ScheduledRule(
+        id,
+        title,
+        cash,
+        kind,
+        amount,
+        Schedule(nextMonth, Cadence.monthly),
+      ),
+    );
+  }
   for (var month = -3; month <= 0; month++) {
     final date = DateTime(today.year, today.month + month, 1);
     for (final (category, title, kind, amount) in [

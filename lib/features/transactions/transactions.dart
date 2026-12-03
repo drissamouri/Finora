@@ -55,7 +55,6 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   !entry.date.isAfter(range!.end)));
     }).toList();
     final rows = (newest ? result : result.reversed).take(limit).toList();
-    void add() => showEntryEditor(context, ref, snapshot);
     return PageBody(
       children: [
         Align(
@@ -183,19 +182,13 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                   ),
             detail: snapshot.entries.isEmpty
                 ? context.tr(
-                    'Record income, an expense, or a transfer to get started.',
-                    'سجّل دخلاً أو مصروفاً أو تحويلاً للبدء.',
+                    'Use Add transaction on Dashboard to record your first transaction.',
+                    'استخدم إضافة معاملة في لوحة المعلومات لتسجيل أول معاملة.',
                   )
                 : context.tr(
                     'Try another search or clear the filters.',
                     'جرّب البحث بعبارة أخرى أو امسح عوامل التصفية.',
                   ),
-            action: snapshot.entries.isEmpty
-                ? FilledButton(
-                    onPressed: add,
-                    child: Text(context.tr('Add transaction', 'إضافة معاملة')),
-                  )
-                : null,
           )
         else
           GlassPanel(

@@ -68,13 +68,13 @@ void main() {
     await tester.ensureVisible(start);
     await tester.tap(start);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('المزيد'));
+    await tester.tap(find.byTooltip('المزيد'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('التحليلات'));
     await tester.pumpAndSettle();
     expect(find.text('التدفق النقدي'), findsOneWidget);
     expect(find.text('الادخار المتوقع'), findsNothing);
-    await tester.tap(find.text('المزيد'));
+    await tester.tap(find.byTooltip('المزيد'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();

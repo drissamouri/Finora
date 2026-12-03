@@ -46,6 +46,7 @@ Future<void> renderDashboard(
   expect(find.text('8,400.00 MAD'), findsOneWidget);
   expect(find.text('1,060.00 MAD'), findsOneWidget);
   expect(find.text('Spending by category'), findsOneWidget);
+  expect(find.text('Potential savings'), findsOneWidget);
   expect(tester.takeException(), isNull);
   await beforeCapture?.call();
   if (capture != null) {

@@ -58,9 +58,27 @@ void main() {
       expect(find.text('Goals'), findsOneWidget);
       expect(find.text('Transfers'), findsOneWidget);
       expect(find.text('Budgets'), findsNothing);
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
       expect(find.text('Subscriptions'), findsOneWidget);
+      expect(find.text('Activity'), findsNothing);
+      final add = find.byTooltip('Add transaction');
+      final more = find.byTooltip('More');
+      expect(
+        tester.getCenter(add).dx,
+        lessThan(tester.getCenter(find.text('Home')).dx),
+      );
+      expect(tester.getCenter(add).dy, greaterThan(tester.getCenter(more).dy));
+      expect(
+        tester.getCenter(more).dx,
+        lessThan(tester.getCenter(find.text('Dashboard')).dx),
+      );
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.text('Transactions'), findsOneWidget);
+      expect(add, findsNothing);
+      await tester.tap(find.text('Transactions'));
+      await tester.pumpAndSettle();
+      expect(add, findsNothing);
+      expect(find.text('Add transaction'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

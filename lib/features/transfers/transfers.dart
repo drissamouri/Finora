@@ -50,8 +50,25 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   monthOnly(entry.date) == month,
             )
             .toList();
+        final addLabel = context.tr('Add transfer', 'إضافة تحويل');
         return PageBody(
           children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Tooltip(
+                message: addLabel,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => showEntryEditor(
+                    context,
+                    ref,
+                    snapshot,
+                    initialKind: EntryKind.transfer,
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  label: Text(addLabel),
+                ),
+              ),
+            ),
             if (snapshot.activeAccounts.length < 2)
               GlassPanel(
                 child: Text(

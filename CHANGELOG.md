@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.9.0
+
+- Dashboard cards resize with the window and show potential savings over 3, 6, and 12 months.
+- Windows rounds the restored app window.
+- Add transaction opens from Dashboard. Android puts it at the bottom left, with More at the top left and Subscriptions in the bottom bar.
+- Settings includes a PayPal support link.
+
 ## 0.8.0
 
 - Goal contributions reduce the combined balance on the dashboard. Goal savings appear in Goals and can be withdrawn to an eligible account.

@@ -66,8 +66,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Potential savings'), findsOneWidget);
+      expect(find.text('300.00 MAD'), findsOneWidget);
+      expect(find.text('600.00 MAD'), findsOneWidget);
+      expect(find.text('1,200.00 MAD'), findsOneWidget);
       await tester.tap(find.text('Analytics'));
       await tester.pumpAndSettle();
+      expect(find.text('Add transaction'), findsNothing);
       final cashFlow = find.byType(CashFlowCard);
       final selector = find.descendant(
         of: cashFlow,

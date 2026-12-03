@@ -229,6 +229,18 @@ class SettingsPage extends ConsumerWidget {
       }
     }
 
+    Future<void> openLink(Uri url) async {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Could not open the link.', 'تعذّر فتح الرابط.'),
+          ),
+        ),
+      );
+    }
+
     return PageBody(
       children: [
         GlassPanel(
@@ -345,27 +357,17 @@ class SettingsPage extends ConsumerWidget {
             title: Text(context.tr('Made by Driss Amouri', 'صنعه إدريس عموري')),
             subtitle: const Text('github.com/drissamouri'),
             trailing: const Icon(Icons.open_in_new_rounded),
-            onTap: () async {
-              final profile = Uri.https('github.com', '/drissamouri');
-              if (await launchUrl(
-                profile,
-                mode: LaunchMode.externalApplication,
-              )) {
-                return;
-              }
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      context.tr(
-                        'Could not open the GitHub profile.',
-                        'تعذّر فتح الملف الشخصي على GitHub.',
-                      ),
-                    ),
-                  ),
-                );
-              }
-            },
+            onTap: () => openLink(Uri.https('github.com', '/drissamouri')),
+          ),
+        ),
+        GlassPanel(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.favorite_border_rounded),
+            title: Text(context.tr('Support Finora', 'ادعم Finora')),
+            subtitle: const Text('PayPal'),
+            trailing: const Icon(Icons.open_in_new_rounded),
+            onTap: () => openLink(Uri.https('paypal.me', '/DRISSAMOURI')),
           ),
         ),
       ],

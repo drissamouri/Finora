@@ -27,6 +27,11 @@ constexpr int kCaptionButtonHeight = 34;
 constexpr int kCaptionRightPadding = 10;
 constexpr int kSearchLeft = 128;
 constexpr int kSearchRight = 328;
+// DWM corner constants are also needed when building against older SDKs.
+constexpr auto kCornerPreference = static_cast<DWMWINDOWATTRIBUTE>(33);
+constexpr DWORD kRoundCorners = 2;
+constexpr DWORD kSquareCorners = 1;
+constexpr int kCornerDiameter = 20;
 constexpr wchar_t kWindowPlacementKey[] = L"Software\\Finora";
 constexpr wchar_t kWindowPlacementValue[] = L"WindowPlacement";
 
@@ -47,6 +52,29 @@ using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 // scale factor
 int Scale(int source, double scale_factor) {
   return static_cast<int>(source * scale_factor + 0.5);
+}
+
+void UpdateWindowCorners(HWND window, bool maximized) {
+  const DWORD preference = maximized ? kSquareCorners : kRoundCorners;
+  if (SUCCEEDED(DwmSetWindowAttribute(window, kCornerPreference, &preference,
+                                     sizeof(preference)))) {
+    return;
+  }
+
+  // Windows 10 does not support the DWM corner preference.
+  if (maximized) {
+    SetWindowRgn(window, nullptr, TRUE);
+    return;
+  }
+  RECT bounds{};
+  if (!GetWindowRect(window, &bounds)) return;
+  const int diameter = Scale(kCornerDiameter, GetDpiForWindow(window) / 96.0);
+  HRGN region = CreateRoundRectRgn(0, 0, bounds.right - bounds.left + 1,
+                                  bounds.bottom - bounds.top + 1, diameter,
+                                  diameter);
+  if (region && !SetWindowRgn(window, region, TRUE)) {
+    DeleteObject(region);
+  }
 }
 
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
@@ -172,6 +200,7 @@ bool Win32Window::Create(const std::wstring& title,
                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                    SWP_NOACTIVATE);
   UpdateTheme(window);
+  UpdateWindowCorners(window, false);
 
   return OnCreate();
 }
@@ -337,6 +366,7 @@ Win32Window::MessageHandler(HWND hwnd,
     }
     case WM_SIZE: {
       if (wparam == SIZE_MINIMIZED) return 0;
+      UpdateWindowCorners(hwnd, wparam == SIZE_MAXIMIZED);
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.
