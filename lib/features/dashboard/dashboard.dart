@@ -193,6 +193,28 @@ class DashboardPage extends ConsumerWidget {
   }
 }
 
+class _FitDashboardContent extends StatelessWidget {
+  const _FitDashboardContent({
+    required this.child,
+    this.alignment = AlignmentDirectional.topStart,
+  });
+
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      if (!bounds.hasBoundedHeight) return child;
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: alignment,
+        child: SizedBox(width: bounds.maxWidth, child: child),
+      );
+    },
+  );
+}
+
 class _DashboardPanel extends StatelessWidget {
   const _DashboardPanel(this.minHeight, this.child);
 
@@ -263,70 +285,73 @@ class _SavingsForecastCard extends StatelessWidget {
             '${projection.months} أشهر',
           );
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                context.tr('Potential savings', 'الادخار المحتمل'),
-                style: theme.textTheme.titleMedium,
-              ),
-              Text(
-                context.tr(
-                  'After scheduled expenses and goals',
-                  'بعد المصروفات المجدولة والأهداف',
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (rows == null)
+          return _FitDashboardContent(
+            alignment: AlignmentDirectional.centerStart,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 Text(
-                  loading
-                      ? context.tr('Calculating…', 'جارٍ الحساب…')
-                      : context.tr('Forecast unavailable', 'التوقع غير متاح'),
-                  style: theme.textTheme.bodySmall,
-                )
-              else if (horizontal)
-                Row(
-                  children: [
-                    for (final (index, projection) in rows.indexed) ...[
-                      if (index > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
+                  context.tr('Potential savings', 'الادخار المحتمل'),
+                  style: theme.textTheme.titleMedium,
+                ),
+                Text(
+                  context.tr(
+                    'After scheduled expenses and goals',
+                    'بعد المصروفات المجدولة والأهداف',
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (rows == null)
+                  Text(
+                    loading
+                        ? context.tr('Calculating…', 'جارٍ الحساب…')
+                        : context.tr('Forecast unavailable', 'التوقع غير متاح'),
+                    style: theme.textTheme.bodySmall,
+                  )
+                else if (horizontal)
+                  Row(
+                    children: [
+                      for (final (index, projection) in rows.indexed) ...[
+                        if (index > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                period(projection),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              amount(projection, alignEnd: false),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  )
+                else
+                  for (final projection in rows)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
                               period(projection),
                               style: theme.textTheme.bodySmall,
                             ),
-                            amount(projection, alignEnd: false),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                )
-              else
-                for (final projection in rows)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            period(projection),
-                            style: theme.textTheme.bodySmall,
                           ),
-                        ),
-                        Flexible(child: amount(projection, alignEnd: true)),
-                      ],
+                          Flexible(child: amount(projection, alignEnd: true)),
+                        ],
+                      ),
                     ),
-                  ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -409,113 +434,119 @@ class _BalanceCard extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 15, 18, 15),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.account_balance_wallet_outlined,
-                            size: 16,
-                            color: secondary,
-                          ),
-                          const SizedBox(width: 7),
-                          Text(
-                            context.tr('Net worth', 'صافي الثروة'),
-                            style: theme.textTheme.labelLarge?.copyWith(
+                  child: _FitDashboardContent(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 16,
+                              color: secondary,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              context.tr('Net worth', 'صافي الثروة'),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            amount(report.balances?.netWorth),
+                            style: theme.textTheme.displaySmall?.copyWith(
                               color: primary,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          amount(report.balances?.netWorth),
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            color: primary,
+                        ),
+                        Text(
+                          context.tr(
+                            'Account balances excluding goal savings',
+                            'أرصدة الحسابات باستثناء مدخرات الأهداف',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: secondary,
                           ),
                         ),
-                      ),
-                      Text(
-                        context.tr(
-                          'Account balances excluding goal savings',
-                          'أرصدة الحسابات باستثناء مدخرات الأهداف',
-                        ),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: secondary,
-                        ),
-                      ),
-                      if (report.balanceIssue case final issue?)
-                        Tooltip(
-                          message: currencyIssueText(context, issue),
-                          child: Text(
-                            currencyIssueText(context, issue),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: secondary,
+                        if (report.balanceIssue case final issue?)
+                          Tooltip(
+                            message: currencyIssueText(context, issue),
+                            child: Text(
+                              currencyIssueText(context, issue),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: secondary,
+                              ),
                             ),
                           ),
-                        ),
-                      if (snapshot.accounts.isEmpty)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(foregroundColor: primary),
-                          onPressed: () =>
-                              showAccountEditor(context, snapshot.currency),
-                          icon: const Icon(Icons.add_rounded),
-                          label: Text(
-                            context.tr('Add an account', 'إضافة حساب'),
+                        if (snapshot.accounts.isEmpty)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: primary,
+                            ),
+                            onPressed: () =>
+                                showAccountEditor(context, snapshot.currency),
+                            icon: const Icon(Icons.add_rounded),
+                            label: Text(
+                              context.tr('Add an account', 'إضافة حساب'),
+                            ),
+                          )
+                        else ...[
+                          const SizedBox(height: 13),
+                          Divider(
+                            height: 1,
+                            color: primary.withValues(alpha: .25),
                           ),
-                        )
-                      else ...[
-                        const SizedBox(height: 13),
-                        Divider(
-                          height: 1,
-                          color: primary.withValues(alpha: .25),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            for (final (label, minor) in [
-                              (
-                                context.tr('Income', 'الدخل'),
-                                report.activity?.income,
-                              ),
-                              (
-                                context.tr('Expenses', 'المصروفات'),
-                                report.activity?.expenses,
-                              ),
-                            ])
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      label,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(color: secondary),
-                                    ),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment:
-                                          AlignmentDirectional.centerStart,
-                                      child: Text(
-                                        amount(minor),
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(color: primary),
-                                      ),
-                                    ),
-                                  ],
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              for (final (label, minor) in [
+                                (
+                                  context.tr('Income', 'الدخل'),
+                                  report.activity?.income,
                                 ),
-                              ),
-                          ],
-                        ),
+                                (
+                                  context.tr('Expenses', 'المصروفات'),
+                                  report.activity?.expenses,
+                                ),
+                              ])
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        label,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: secondary),
+                                      ),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment:
+                                            AlignmentDirectional.centerStart,
+                                        child: Text(
+                                          amount(minor),
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(color: primary),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -584,74 +615,77 @@ class _MonthOutlook extends StatelessWidget {
     return GlassPanel(
       emphasis: true,
       padding: const EdgeInsets.fromLTRB(17, 14, 17, 14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .11),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(Icons.savings_outlined, size: 16, color: color),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  context.tr('Left this month', 'المتبقي هذا الشهر'),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            accounts.isEmpty
-                ? context.tr(
-                    'Add an account to see its projection.',
-                    'أضف حسابًا لعرض رصيده المتوقع.',
-                  )
-                : remaining != null
-                ? context.tr(
-                    'Projected month-end balances',
-                    'الأرصدة المتوقعة بنهاية الشهر',
-                  )
-                : loading
-                ? context.tr(
-                    'Calculating account balances…',
-                    'جارٍ احتساب أرصدة الحسابات…',
-                  )
-                : context.tr(
-                    'Account projections are unavailable.',
-                    'توقعات أرصدة الحسابات غير متاحة.',
+      child: _FitDashboardContent(
+        alignment: AlignmentDirectional.centerStart,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .11),
+                    borderRadius: BorderRadius.circular(9),
                   ),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+                  child: Icon(Icons.savings_outlined, size: 16, color: color),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    context.tr('Left this month', 'المتبقي هذا الشهر'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
             ),
-          ),
-          if (remaining != null && accounts.isNotEmpty) ...[
-            const SizedBox(height: 5),
-            if (accounts.length <= 5)
-              for (final account in accounts) _row(context, account)
-            else
-              SizedBox(
-                height: 135,
-                child: Scrollbar(
-                  child: ListView.builder(
-                    primary: false,
-                    padding: EdgeInsets.zero,
-                    itemCount: accounts.length,
-                    itemBuilder: (context, index) =>
-                        _row(context, accounts[index]),
+            const SizedBox(height: 6),
+            Text(
+              accounts.isEmpty
+                  ? context.tr(
+                      'Add an account to see its projection.',
+                      'أضف حسابًا لعرض رصيده المتوقع.',
+                    )
+                  : remaining != null
+                  ? context.tr(
+                      'Projected month-end balances',
+                      'الأرصدة المتوقعة بنهاية الشهر',
+                    )
+                  : loading
+                  ? context.tr(
+                      'Calculating account balances…',
+                      'جارٍ احتساب أرصدة الحسابات…',
+                    )
+                  : context.tr(
+                      'Account projections are unavailable.',
+                      'توقعات أرصدة الحسابات غير متاحة.',
+                    ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (remaining != null && accounts.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              if (accounts.length <= 5)
+                for (final account in accounts) _row(context, account)
+              else
+                SizedBox(
+                  height: 135,
+                  child: Scrollbar(
+                    child: ListView.builder(
+                      primary: false,
+                      padding: EdgeInsets.zero,
+                      itemCount: accounts.length,
+                      itemBuilder: (context, index) =>
+                          _row(context, accounts[index]),
+                    ),
                   ),
                 ),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -823,35 +857,37 @@ class _ActivityCard extends StatelessWidget {
     final theme = Theme.of(context);
     return GlassPanel(
       padding: const EdgeInsets.fromLTRB(15, 13, 15, 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.tr('Recent activity', 'النشاط الأخير'),
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 10),
-          if (snapshot.entries.isEmpty)
+      child: _FitDashboardContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              context.tr(
-                'Your recent transactions will appear here.',
-                'ستظهر هنا معاملاتك الأخيرة.',
-              ),
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            )
-          else
-            for (final entry in snapshot.entries.take(4))
-              EntryTile(entry: entry, snapshot: snapshot),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-              onPressed: () => context.go('/transactions'),
-              label: Text(context.tr('View transactions', 'عرض المعاملات')),
+              context.tr('Recent activity', 'النشاط الأخير'),
+              style: theme.textTheme.titleMedium,
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            if (snapshot.entries.isEmpty)
+              Text(
+                context.tr(
+                  'Your recent transactions will appear here.',
+                  'ستظهر هنا معاملاتك الأخيرة.',
+                ),
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              )
+            else
+              for (final entry in snapshot.entries.take(4))
+                EntryTile(entry: entry, snapshot: snapshot),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                onPressed: () => context.go('/transactions'),
+                label: Text(context.tr('View transactions', 'عرض المعاملات')),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1460,43 +1496,45 @@ class SpendingCard extends StatelessWidget {
 
     return GlassPanel(
       padding: EdgeInsets.all(compact ? 16 : 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            context.tr('Spending by category', 'الإنفاق حسب الفئة'),
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          if (issue != null)
+      child: _FitDashboardContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              currencyIssueText(context, issue!),
-              style: theme.textTheme.bodyMedium,
-            )
-          else if (visible.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: compact ? 8 : 24),
-              child: Text(
-                context.tr(
-                  'Category totals appear after you record spending.',
-                  'تظهر إجماليات الفئات بعد تسجيل المصروفات.',
+              context.tr('Spending by category', 'الإنفاق حسب الفئة'),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (issue != null)
+              Text(
+                currencyIssueText(context, issue!),
+                style: theme.textTheme.bodyMedium,
+              )
+            else if (visible.isEmpty)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: compact ? 8 : 24),
+                child: Text(
+                  context.tr(
+                    'Category totals appear after you record spending.',
+                    'تظهر إجماليات الفئات بعد تسجيل المصروفات.',
+                  ),
                 ),
-              ),
-            )
-          else if (compact)
-            Row(
-              children: [
-                SizedBox(width: ringSize, child: ring),
-                SizedBox(width: smallRing ? 8 : 12),
-                Expanded(child: legend),
-              ],
-            )
-          else ...[
-            ring,
-            const SizedBox(height: 9),
-            legend,
+              )
+            else if (compact)
+              Row(
+                children: [
+                  SizedBox(width: ringSize, child: ring),
+                  SizedBox(width: smallRing ? 8 : 12),
+                  Expanded(child: legend),
+                ],
+              )
+            else ...[
+              ring,
+              const SizedBox(height: 9),
+              legend,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

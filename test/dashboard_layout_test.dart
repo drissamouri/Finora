@@ -20,6 +20,7 @@ void main() {
   for (final (name, size, theme) in [
     ('windows-light', const Size(1440, 900), 'light'),
     ('windows-dark', const Size(1440, 900), 'dark'),
+    ('windows-restored', const Size(1024, 736), 'light'),
     ('windows-narrow', const Size(880, 535), 'light'),
     ('android', const Size(412, 892), 'light'),
     ('compact-phone', const Size(320, 568), 'dark'),
