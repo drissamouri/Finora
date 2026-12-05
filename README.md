@@ -12,7 +12,7 @@ Finora is an offline personal finance app by Driss Amouri. Track where your mone
 - **macOS.** Extract `Finora-macOS.zip` and open `Finora.app`. The hosted build uses local code signing. Public distribution requires Developer ID signing and notarization.
 - **iPhone and iPad.** The iOS device build needs Apple signing and a provisioning profile for installation.
 
-The release bundle includes both installers, release notes, and SHA-256 checksums. [Release status](PROGRESS.md) · [Changelog](CHANGELOG.md)
+See GitHub Releases for platform downloads and SHA-256 checksums. [GitHub Releases](https://github.com/drissamouri/Finora/releases) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -33,6 +33,10 @@ Captured on Windows and on an Android emulator with sample accounts.
 - **Data and appearance.** Change the reporting currency, enter dated exchange rates, switch light or dark mode and accent colors, import or export data, and create encrypted backups.
 
 ## Local data
+
+The Privacy Policy and Terms of Service are available offline in Settings in English and Arabic. [Privacy Policy](PRIVACY.md) · [Terms of Service](TERMS.md)
+
+On a keyboard, use Tab and Shift+Tab to move focus, Enter or Space to activate controls, and F1 for the shortcut list.
 
 New installations start with no financial records. Finora uses encrypted SQLite and stores the database key in the operating system’s secure storage. Backups are password encrypted. Scheduled transactions post when the app opens or resumes, and you can turn off **Repeat monthly** for a one-time entry. [Data protection](docs/security.md)
 

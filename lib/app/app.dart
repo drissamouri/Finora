@@ -354,6 +354,91 @@ enum Destination {
       this == transfers;
 }
 
+final _keyboardDestinations = {
+  LogicalKeyboardKey.digit1: Destination.dashboard,
+  LogicalKeyboardKey.digit2: Destination.transactions,
+  LogicalKeyboardKey.digit3: Destination.accounts,
+  LogicalKeyboardKey.digit4: Destination.goals,
+  LogicalKeyboardKey.digit5: Destination.transfers,
+  LogicalKeyboardKey.digit6: Destination.subscriptions,
+  LogicalKeyboardKey.digit7: Destination.analytics,
+  LogicalKeyboardKey.digit8: Destination.reports,
+  LogicalKeyboardKey.digit9: Destination.settings,
+};
+
+bool get _usesCommandKey => defaultTargetPlatform == TargetPlatform.macOS;
+String get _shortcutModifier => _usesCommandKey ? '⌘' : 'Ctrl';
+
+SingleActivator _modifiedKey(LogicalKeyboardKey key) => SingleActivator(
+  key,
+  control: !_usesCommandKey,
+  meta: _usesCommandKey,
+  includeRepeats: false,
+);
+
+void _showKeyboardShortcuts(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(context.tr('Keyboard shortcuts', 'اختصارات لوحة المفاتيح')),
+      content: SizedBox(
+        width: 380,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (label, keys) in [
+                (
+                  context.tr('Move focus', 'التنقل بين عناصر التحكم'),
+                  'Tab / Shift+Tab',
+                ),
+                (
+                  context.tr('Activate focused control', 'تنشيط العنصر المحدد'),
+                  'Enter / Space',
+                ),
+                (context.tr('Close a dialog', 'إغلاق نافذة الحوار'), 'Esc'),
+                (
+                  context.tr('Search Finora', 'البحث في Finora'),
+                  '$_shortcutModifier+K',
+                ),
+                (
+                  context.tr(
+                    'Add transaction from Dashboard',
+                    'إضافة معاملة من لوحة التحكم',
+                  ),
+                  '$_shortcutModifier+N',
+                ),
+                for (final MapEntry(:key, :value)
+                    in _keyboardDestinations.entries)
+                  (
+                    value.localizedLabel(context),
+                    '$_shortcutModifier+${key.keyLabel}',
+                  ),
+              ])
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(label)),
+                      const SizedBox(width: 12),
+                      Text(keys, textDirection: TextDirection.ltr),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('Close', 'إغلاق')),
+        ),
+      ],
+    ),
+  );
+}
+
 class LedgerShell extends ConsumerWidget {
   const LedgerShell({super.key, required this.location, required this.child});
   final String location;
@@ -439,24 +524,24 @@ class LedgerShell extends ConsumerWidget {
 
     return CallbackShortcuts(
       bindings: {
-        if (canAdd)
-          const SingleActivator(LogicalKeyboardKey.keyN, control: true): add,
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): search,
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): search,
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            navigate(Destination.dashboard),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            navigate(Destination.transactions),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            navigate(Destination.accounts),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            navigate(Destination.goals),
+        if (canAdd) _modifiedKey(LogicalKeyboardKey.keyN): add,
+        _modifiedKey(LogicalKeyboardKey.keyK): search,
+        _modifiedKey(LogicalKeyboardKey.keyF): search,
+        for (final MapEntry(:key, :value) in _keyboardDestinations.entries)
+          _modifiedKey(key): () => navigate(value),
+        const SingleActivator(
+          LogicalKeyboardKey.f1,
+          includeRepeats: false,
+        ): () =>
+            _showKeyboardShortcuts(context),
       },
       child: Focus(
         autofocus: true,
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: usesWindowsCaption ? layout : LedgerBackdrop(child: layout),
+          body: FocusTraversalGroup(
+            child: usesWindowsCaption ? layout : LedgerBackdrop(child: layout),
+          ),
         ),
       ),
     );
@@ -492,7 +577,10 @@ class _LedgerToolbar extends StatelessWidget {
     final tools = [
       if (!desktop && !usesWindowsCaption)
         _GlassAction(
-          tooltip: context.tr('Search (Ctrl+K)', 'بحث (Ctrl+K)'),
+          tooltip: context.tr(
+            'Search ($_shortcutModifier+K)',
+            'بحث ($_shortcutModifier+K)',
+          ),
           icon: Icons.search_rounded,
           onPressed: search,
         ),
@@ -517,19 +605,20 @@ class _LedgerToolbar extends StatelessWidget {
         child: Row(
           textDirection: more == null ? null : TextDirection.ltr,
           children: [
-            if (more != null) ...[
-              _GlassAction(
-                tooltip: context.tr('More', 'المزيد'),
-                icon: Icons.grid_view_rounded,
-                onPressed: more!,
-              ),
-              const SizedBox(width: 11),
-            ] else if (!usesWindowsCaption) ...[
+            if (!usesWindowsCaption) ...[
               const BrandMark(size: 34),
               const SizedBox(width: 11),
             ],
             Expanded(child: heading),
             ...tools,
+            if (more != null) ...[
+              const SizedBox(width: 7),
+              _GlassAction(
+                tooltip: context.tr('More', 'المزيد'),
+                icon: Icons.grid_view_rounded,
+                onPressed: more!,
+              ),
+            ],
           ],
         ),
       );
@@ -537,12 +626,15 @@ class _LedgerToolbar extends StatelessWidget {
     if (usesWindowsCaption) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 7, 20, 7),
-        child: Row(
-          children: [
-            Expanded(child: heading),
-            const SizedBox(width: 12),
-            ...tools,
-          ],
+        child: GlassPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          child: Row(
+            children: [
+              Expanded(child: heading),
+              const SizedBox(width: 12),
+              ...tools,
+            ],
+          ),
         ),
       );
     }
@@ -597,7 +689,7 @@ class _LedgerToolbar extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'Ctrl K',
+                                '$_shortcutModifier K',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -747,6 +839,18 @@ class _LedgerSidebar extends StatelessWidget {
             ),
           ),
           Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: IconButton(
+              alignment: AlignmentDirectional.centerStart,
+              tooltip: context.tr(
+                'Keyboard shortcuts (F1)',
+                'اختصارات لوحة المفاتيح (F1)',
+              ),
+              onPressed: () => _showKeyboardShortcuts(context),
+              icon: const Icon(Icons.keyboard_outlined, size: 19),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(9, 12, 0, 0),
             child: Row(
               children: [
@@ -826,12 +930,6 @@ class _MobileDock extends StatelessWidget {
                 child: Row(
                   textDirection: TextDirection.ltr,
                   children: [
-                    if (add != null)
-                      IconButton.filled(
-                        tooltip: context.tr('Add transaction', 'إضافة معاملة'),
-                        onPressed: add,
-                        icon: const Icon(Icons.add_rounded),
-                      ),
                     Expanded(
                       child: Row(
                         children: [
@@ -886,6 +984,12 @@ class _MobileDock extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (add != null)
+                      IconButton.filled(
+                        tooltip: context.tr('Add transaction', 'إضافة معاملة'),
+                        onPressed: add,
+                        icon: const Icon(Icons.add_rounded),
+                      ),
                   ],
                 ),
               )

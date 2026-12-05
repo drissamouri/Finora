@@ -61,8 +61,8 @@ class BalancePalette {
       ],
       _ =>
         dark
-            ? const [Color(0xFF3D3745), Color(0xFF28262D), Color(0xFF211F27)]
-            : const [Color(0xFF4B35CA), Color(0xFF5140BE), Color(0xFF5A46C4)],
+            ? const [Color(0xFF343342), Color(0xFF22222B), Color(0xFF1A1B22)]
+            : const [Color(0xFF4235C4), Color(0xFF513DC2), Color(0xFF7B47BA)],
     };
     return BalancePalette._(
       colors,
@@ -98,7 +98,7 @@ ThemeData ledgerTheme(
         onPrimary: dark ? const Color(0xFF19112B) : Colors.white,
         secondary: dark ? const Color(0xFFFFAA90) : const Color(0xFF8D4678),
         surface: originalAccent
-            ? (dark ? const Color(0xFF222227) : const Color(0xFFF8F6FF))
+            ? (dark ? const Color(0xFF202126) : const Color(0xFFF9F7FF))
             : dark
             ? _tint(const Color(0xFF1B2024), accent, .08)
             : _tint(const Color(0xFFFFFFFF), accent, .14),
@@ -139,6 +139,7 @@ ThemeData ledgerTheme(
         ? _tint(const Color(0xFF121418), accent, .08)
         : _tint(const Color(0xFFF2F4F8), accent, .27),
     canvasColor: scheme.surface,
+    focusColor: scheme.primary.withValues(alpha: dark ? .32 : .23),
     dividerColor: scheme.outline.withValues(alpha: highContrast ? .65 : .21),
     textTheme: base.textTheme.copyWith(
       displaySmall: weight(
@@ -199,11 +200,18 @@ ThemeData ledgerTheme(
       floatingLabelStyle: TextStyle(color: scheme.primary),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
-        shape: shape,
-        minimumSize: const Size(44, 44),
-      ),
+      style:
+          FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
+            shape: shape,
+            minimumSize: const Size(44, 44),
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? BorderSide(color: scheme.onPrimary, width: 2)
+                  : BorderSide.none,
+            ),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -214,10 +222,14 @@ ThemeData ledgerTheme(
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        shape: shape,
-        minimumSize: const Size(44, 44),
-      ),
+      style: TextButton.styleFrom(shape: shape, minimumSize: const Size(44, 44))
+          .copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? BorderSide(color: scheme.primary, width: 2)
+                  : BorderSide.none,
+            ),
+          ),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
@@ -369,9 +381,9 @@ class _Atmosphere extends CustomPainter {
         : dark
         ? mobile
               ? const [Color(0xFF34297B), Color(0xFF242044), Color(0xFF171627)]
-              : const [Color(0xFF38363A), Color(0xFF121215), Color(0xFF28272B)]
+              : const [Color(0xFF26272D), Color(0xFF101115), Color(0xFF17181D)]
         : mobile
-        ? const [Color(0xFFC4BCFF), Color(0xFF9895E9), Color(0xFF6352CC)]
+        ? const [Color(0xFFDDD8FF), Color(0xFFA39AED), Color(0xFF7870D2)]
         : const [Color(0xFFD2CCF4), Color(0xFFF3EAF3), Color(0xFFE7EAF9)];
     canvas.drawRect(
       bounds,
@@ -404,7 +416,7 @@ class _Atmosphere extends CustomPainter {
       .02,
       long * .49,
       lavender
-          ? (dark ? const Color(0x417F6AA2) : const Color(0xA39880EC))
+          ? (dark ? const Color(0x275F6485) : const Color(0xA39880EC))
           : accent.withValues(alpha: dark ? .14 : .28),
     );
     glow(
@@ -492,13 +504,13 @@ class GlassPanel extends StatelessWidget {
     );
     final surface = frame
         ? _isLavender(scheme.primary)
-              ? (dark ? const Color(0xFF18171B) : const Color(0xFFF5F0FD))
+              ? (dark ? const Color(0xFF141519) : const Color(0xFFF7F2FE))
               : _tint(scheme.surface, scheme.primary, dark ? .04 : .10)
         : scheme.surface;
     final compact = MediaQuery.sizeOf(context).width < 700;
-    final opacity = frame ? (dark ? .73 : .54) : (dark ? .76 : .70);
+    final opacity = frame ? (dark ? .87 : .48) : (dark ? .94 : .72);
     final tint = surface.withValues(
-      alpha: compact && !dark && !frame ? .62 : opacity,
+      alpha: compact && !dark && !frame ? .73 : opacity,
     );
     final content = DecoratedBox(
       decoration: BoxDecoration(
@@ -514,7 +526,7 @@ class GlassPanel extends StatelessWidget {
                   Color.alphaBlend(
                     Colors.white.withValues(
                       alpha: dark
-                          ? (emphasis ? .14 : .09)
+                          ? (emphasis ? .085 : .047)
                           : (emphasis ? .45 : .32),
                     ),
                     tint,
@@ -530,7 +542,7 @@ class GlassPanel extends StatelessWidget {
           color: opaque
               ? scheme.outline.withValues(alpha: .83)
               : Colors.white.withValues(
-                  alpha: dark ? (frame ? .18 : .13) : (frame ? .85 : .68),
+                  alpha: dark ? (frame ? .17 : .11) : (frame ? .91 : .76),
                 ),
         ),
       ),

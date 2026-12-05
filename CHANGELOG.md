@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.0.0
+
+- Redesigned the dashboard with lavender glass on mobile, a translucent light desktop theme, and charcoal panels with area charts in dark mode.
+- Moved Android's More and Add transaction controls to the right. Subscriptions remains in the bottom bar.
+- Added keyboard navigation across the workspace and a shortcut list accessible with F1.
+- Added an offline Privacy Policy and Terms of Service in English and Arabic under Settings.
+
 ## 0.9.0
 
 - Dashboard cards resize with the window and show potential savings over 3, 6, and 12 months.

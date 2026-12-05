@@ -13,6 +13,7 @@ import '../../core/money.dart';
 import 'app_lock_ui.dart';
 import 'currency_rates.dart';
 import 'data_portability.dart';
+import 'legal_documents.dart';
 
 Map<String, String> themeOptions(BuildContext context) => {
   'dark': context.tr('Dark', 'داكن'),
@@ -336,18 +337,26 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
         GlassPanel(
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.lock_outline),
-            title: Text(
-              context.tr('Local encrypted storage', 'تخزين محلي مشفّر'),
-            ),
-            subtitle: Text(
-              context.tr(
-                'Finora stores your data on this device.',
-                'يخزن Finora بياناتك على هذا الجهاز.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.tr('Privacy & terms', 'الخصوصية والشروط'),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-            ),
+              for (final document in LegalDocument.values)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    document == LegalDocument.privacy
+                        ? Icons.shield_outlined
+                        : Icons.description_outlined,
+                  ),
+                  title: Text(document.label(context)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => document.open(context),
+                ),
+            ],
           ),
         ),
         GlassPanel(

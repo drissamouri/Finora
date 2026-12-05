@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,12 +65,12 @@ void main() {
       final more = find.byTooltip('More');
       expect(
         tester.getCenter(add).dx,
-        lessThan(tester.getCenter(find.text('Home')).dx),
+        greaterThan(tester.getCenter(find.text('Goals')).dx),
       );
       expect(tester.getCenter(add).dy, greaterThan(tester.getCenter(more).dy));
       expect(
         tester.getCenter(more).dx,
-        lessThan(tester.getCenter(find.text('Dashboard')).dx),
+        greaterThan(tester.getCenter(find.text('Dashboard')).dx),
       );
       await tester.tap(more);
       await tester.pumpAndSettle();
@@ -79,6 +80,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(add, findsNothing);
       expect(find.text('Add transaction'), findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Appearance'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+      await tester.pumpAndSettle();
+      expect(find.text('Keyboard shortcuts'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Keyboard shortcuts'), findsNothing);
+
+      for (final (title, section) in [
+        ('Privacy Policy', 'Information on your device'),
+        ('Terms of Service', 'What Finora does'),
+      ]) {
+        final document = find.text(title);
+        await tester.scrollUntilVisible(
+          document,
+          240,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(document);
+        await tester.runAsync(
+          () => rootBundle.loadString(
+            title == 'Privacy Policy' ? 'PRIVACY.md' : 'TERMS.md',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(section), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.text(section), findsNothing);
+      }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

@@ -42,3 +42,9 @@ Preserve the original key for every normal sideloaded update. A lost signing key
 The Inno Setup installer is currently unsigned. Its Windows verification output records the actual Authenticode status and SHA-256. A future certificate-backed signing step should sign the final installer before the verification and upload steps.
 
 The installer leaves the per-user ledger in roaming application data on uninstall. Android updates preserve app data when the package ID and signing identity match. Android uninstall usually deletes app data. Use a password-encrypted backup to move the ledger between devices.
+# Publishing to GitHub Releases
+
+Build the four platform packages from the same Finora version on `main`. Sign the Android build input with the existing release key offline. Record the source commit, Actions run IDs, and SHA-256 hashes of the four verified files in `releases/v<version>.json`. Use the manifest fields `source`, `windowsRun`, `androidRun`, `desktopRun`, and `sha256` (keyed by download filename).
+
+Commit the APK's Git binary delta as `releases/v<version>-android.patch` with paths `a/Finora.apk` and `b/Finora.apk`. The publish workflow reconstructs and verifies the signed APK from the original build input, checks all four hashes, and publishes the version to GitHub Releases. The signing key remains on the signing machine.
+
