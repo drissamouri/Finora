@@ -1,3 +1,11 @@
+FINORA 1.0.0
+
+The redesigned dashboard uses lavender glass in light mode and on Android, and graphite panels with filled cash flow charts in dark mode.
+
+Android places More at the top right and Add transaction at the right end of the Dashboard dock.
+
+Press F1 for keyboard shortcuts. The Privacy Policy and Terms of Service are available offline in English and Arabic in Settings.
+
 FINORA 0.9.0
 
 The dashboard fills the available window space and shows potential savings over 3, 6, and 12 months after scheduled spending and goal funding. The restored Windows window has rounded corners.

@@ -16,7 +16,7 @@ See GitHub Releases for platform downloads and SHA-256 checksums. [GitHub Releas
 
 ## Screenshots
 
-Captured on Windows and on an Android emulator with sample accounts.
+Windows screenshots come from the running app. The Android preview renders Finora at phone dimensions. All previews use sample accounts.
 
 | Windows, light | Windows, dark |
 | --- | --- |
