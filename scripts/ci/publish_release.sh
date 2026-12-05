@@ -21,7 +21,7 @@ build_artifact() {
   gh api "repos/$GH_REPO/actions/runs/$run_id" | jq -e \
     --arg source "$source" --arg workflow ".github/workflows/$workflow" \
     '.head_sha == $source and .path == $workflow and .event == "push" and .head_branch == "main"'
-  gh api "repos/$GH_REPO/actions/runs/$run_id/jobs" | jq -e \
+  gh api "repos/$GH_REPO/actions/runs/$run_id/jobs?filter=all&per_page=100" | jq -e \
     --arg job "$job" '.jobs | any(.name == $job and .conclusion == "success")'
   gh run download "$run_id" --name "$artifact" --dir "$destination"
 }
@@ -72,11 +72,16 @@ cat >> "$work/notes.md" <<'EOF'
 - **macOS.** Extract `Finora-macOS.zip` and move `Finora.app` to Applications. This build is ad-hoc signed. macOS Gatekeeper may require approval before opening.
 EOF
 
-if gh release view "$tag" --json isDraft --jq .isDraft >/dev/null 2>&1 ||
-   gh api --silent "repos/$GH_REPO/git/ref/tags/$tag" 2>/dev/null; then
-  echo "A release or tag with this version already exists."
-  exit 1
+if release=$(gh release view "$tag" --json isDraft,targetCommitish,title 2>/dev/null); then
+  jq -e --arg source "$source" --arg title "Finora $version" \
+    '.isDraft and .targetCommitish == $source and .title == $title' <<< "$release"
+else
+  if gh api --silent "repos/$GH_REPO/git/ref/tags/$tag" 2>/dev/null; then
+    echo "A tag with this version already exists."
+    exit 1
+  fi
+  gh release create "$tag" --draft --target "$source" \
+    --title "Finora $version" --notes-file "$work/notes.md"
 fi
-gh release create "$tag" --draft --target "$source" \
-  --title "Finora $version" --notes-file "$work/notes.md" "$work/assets/"*
+gh release upload "$tag" --clobber "$work/assets/"*
 gh release edit "$tag" --draft=false

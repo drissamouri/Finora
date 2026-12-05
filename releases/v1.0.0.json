@@ -1,0 +1,12 @@
+{
+  "source": "80b04b38b01c215f8beb341b0332d8cbe9696d78",
+  "windowsRun": 47477271237,
+  "androidRun": 47477271238,
+  "desktopRun": 47477271269,
+  "sha256": {
+    "Finora-Setup.exe": "72aef50a453406f164fde6995581dd1b6d29d054182c20b8a28cc4ec6089e43a",
+    "Finora.apk": "dbb85fbd23c49bb05b62ae34ae63f88a9af7491dd6b824a90abd5ab351f6b70a",
+    "Finora-Linux-x64.tar.gz": "358b3b37d7d17bb83b4283144209ebf981e0a4b36430d59011b01ddc8a4c1adc",
+    "Finora-macOS.zip": "e22f8bbceea24bb5bd4d5298f4f9359e8084c0f85f93ab0187ffc3be7c21d943"
+  }
+}
